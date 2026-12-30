@@ -9,7 +9,7 @@ export function corticalMesh(){
  if(id===0){
  const fold=1+.017*Math.sin(16*z+5*Math.cos(6*x)+4*y)*Math.sin(19*y+5*Math.sin(5*z))
  const sign=Math.sign(cx)
- x=sign*(Math.pow((1+sign*x)*.5,1.48)*2-1)
+ x=sign*(Math.pow((1+sign*x)*.5,2.45)*2-1)
  y=y*fold+.06*z;z*=fold
  }
  if(id===1)y*=1+.025*Math.cos(50*y)
@@ -18,10 +18,10 @@ export function corticalMesh(){
  }
  }
  for(const s of [-1,1]){
- part(s*.406,.1,0,.405,.621,1,0)
+ part(s*.406,.1,0,.405,.568,1,0)
  part(s*.238,-.39,-.49,.30,.235,.365,1)
  }
- part(0,-.52,-.23,.116,.363,.14,2)
+ part(0,-.5,-.23,.096,.31,.14,2)
  return {verts:new Float32Array(verts),indices:new Uint16Array(indices)}
 }
 const vs=`
@@ -137,7 +137,7 @@ export function torsoMesh(){
  function tube(id,path,r){
  for(let i=1;i<path.length;i++){
  const a=path[i-1],b=path[i]
- shape(id,a.map((v,j)=>(v+b[j])/2),[r,Math.hypot(a[0]-b[0],a[1]-b[1])*.5+r,r],Math.atan2(a[0]-b[0],b[1]-a[1]),null,10,12)
+ shape(id,a.map((v,j)=>(v+b[j])/2),[r,Math.hypot(a[0]-b[0],a[1]-b[1])*.5+r,r],Math.atan2(a[0]-b[0],b[1]-a[1]),null,14,20)
  }
  }
  for(const s of [-1,1]){
@@ -157,10 +157,10 @@ export function torsoMesh(){
  shape(13,[.385,-.066,-.083],[.079,.138,.079],-.23)
  for(let i=0;i<6;i++){
  const path=[]
- for(let j=0;j<=10;j++)path.push([-.258+.052*j,-.342-i*.08+.036*Math.sin(j*.9+i*2),.035+.045*Math.cos(j*.87+i)])
- tube(8,path,.059)
+ for(let j=0;j<=10;j++)path.push([-.258+.052*j,-.333-i*.083+.036*Math.sin(j*.9+i*2),.035+.045*Math.cos(j*.87+i)])
+ tube(8,path,.068)
  }
- tube(9,[[-.35,-.73,.06],[-.373,-.29,.06],[-.3,-.23,.12],[0,-.29,.14],[.32,-.22,.12],[.37,-.31,.06],[.34,-.75,.08],[.23,-.85,.09],[.05,-.835,.06],[0,-.99,.02]],.069)
+ tube(9,[[-.35,-.766,.06],[-.373,-.29,.06],[-.3,-.23,.12],[0,-.29,.14],[.32,-.22,.12],[.37,-.31,.06],[.34,-.75,.08],[.23,-.85,.09],[.05,-.835,.06],[0,-.99,.02]],.069)
  return {verts:new Float32Array(verts),indices:new Uint16Array(indices)}
 }
 const boxes=[[.045,.025,.405,.43],[.49,.037,.49,.42],[.033,.52,.43,.453],[.535,.49,.426,.49]]

@@ -7,11 +7,11 @@ function orbitView(kind){
 function showModel(){
  const a=params.orbit*Math.PI/180,b=params.elevation*Math.PI/180
  const surface=anatomyModel(params.view,a,b)
- const size=Math.min(W*.96,H*.91)
+ const size=Math.min(W*.96,H*.81)
  const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.62)
  g.addColorStop(0,'#203852');g.addColorStop(1,'#050912');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
- if(surface)ctx.drawImage(surface,(W-size)/2,(H-size)/2,size,size)
- label((params.view==='brain'?tr(['Brain','뇌','Miya']):tr(['Organs','장기','A’zolar']))+'  ·  '+Math.round(params.orbit)+'°',W/2,H*.08,'#dff6ff',13)
+ if(surface)ctx.drawImage(surface,(W-size)/2,(H-size)/2+H*.045,size,size)
+ label((params.view==='brain'?tr(['Brain','뇌','Miya']):tr(['Organs','장기','A’zolar']))+'  ·  '+Math.round(params.orbit)+'°',W/2,H*.09,'#dff6ff',13)
 }
 function syncOrbit(){
  for(const k of ['orbit','elevation']){
