@@ -84,12 +84,13 @@ function aperture(ctx,b,caption,now){
  const g=ctx.createLinearGradient(0,sy-12,0,sy+12);g.addColorStop(0,'#a8b2ff00');g.addColorStop(.5,'#b8b7ff18');g.addColorStop(1,'#a8b2ff00');ctx.fillStyle=g;ctx.fillRect(b.x,sy-12,b.w,24);
  ctx.strokeStyle='#e8e0ff80';ctx.beginPath();ctx.moveTo(b.x,sy);ctx.lineTo(b.x+b.w,sy);ctx.stroke();ctx.restore();
 }
-export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,wire=true,now=0}={}){
+export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
- const b=scan?scanBounds(rect,scan):null;
+ const boxes=(Array.isArray(scan)?scan:scan?[scan]:[]).map(v=>scanBounds(rect,v)).filter(Boolean)
+ const b=boxes[selected]||boxes[0];
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
  if(showFace&&showFrame&&b)for(const f of faces)markers(ctx,f,rect,mirror);
- ctx.save();if(b){ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip()}
+ ctx.save();if(b){ctx.beginPath();for(const box of boxes)ctx.rect(box.x,box.y,box.w,box.h);ctx.clip()}
  ctx.globalAlpha=clamp(opacity,.15,1);
  if([11,12].every(i=>pose[i]&&!(pose[i].visibility<.45))){
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
@@ -113,7 +114,10 @@ export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],face
  }
  count.hands++;if(showFrame&&!b)frame(ctx,trackingBounds(h.map(p=>overlayPoint(p,rect,mirror)),10),demo?'DEMO · HAND':'HAND · 21 POINTS')}
  ctx.restore();
- if(b&&showFrame){const caption=demo?'SIMULATION SCAN':pose.length?'BODY · SIMULATION':first?'SCAN | YAW '+Math.round(first.yaw*180/Math.PI)+'° EST.':'SCAN | MOVE TO SUBJECT';aperture(ctx,b,caption,now)}
+ if(showFrame)boxes.forEach((box,i)=>{
+ if(box===b)aperture(ctx,box,'◆ '+(i+1)+(box.w>120?' · SIMULATION':''),now)
+ else frame(ctx,box,String(i+1))
+ })
  const visible=i=>pose[i]&&!(pose[i].visibility<.45)&&pose[i].y<1&&pose[i].y>=0
  if(!demo&&organs&&(first||(visible(11)&&visible(12)))&&(![11,12,23,24].every(visible)||first?.h>rect.height*.32)){
  anatomyInset(ctx,rect,now,insetTitle)

@@ -66,3 +66,14 @@ test('face and hand alone show brain and a separate torso even with a scan windo
  assert.equal(gradients>5,organs)
  }
 })
+test('two overlapping scan windows share one clip and highlight the selected frame',()=>{
+ const labels=[],rectangles=[]
+ const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
+ if(k==='fillText')labels.push(args[0])
+ if(k==='rect')rectangles.push(args)
+ return {width:40,addColorStop(){}}
+ })})
+ renderXray(c,{rect:{x:0,y:0,width:600,height:600},demo:true,selected:1,scan:[{x:.4,y:.5,size:.5},{x:.6,y:.5,size:.5}]})
+ assert.deepEqual(rectangles.slice(1,3),[[90,150,300,300],[210,150,300,300]])
+ assert.ok(labels.includes('1')&&labels.some(t=>t.startsWith('◆ 2')))
+})

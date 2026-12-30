@@ -20,11 +20,44 @@ async function detectBody(v,now){
  return {...q,x:old.x+(q.x-old.x)*alpha,y:old.y+(q.y-old.y)*alpha}
  })}catch{pose=[];retry=now+3000}
 }
+let windows=[],selected=0
+function scans(){
+ const items=windows.slice()
+ items[selected]={...scanCenter,size:params.xraySize}
+ return items
+}
+function selectWindow(i,items=scans()){
+ windows=items
+ selected=i
+ const item=items[i]
+ if(item){scanCenter={x:item.x,y:item.y};params.xraySize=item.size}
+ anchor=null;params.xrayScan=!!item;params.xrayFrame=true;renderControls()
+}
+function windowControls(btn){
+ btn(tr(['+ Add frame','+ 프레임 추가','+ Ramka qo‘shish']),()=>{
+ const items=params.xrayScan?scans():[]
+ const n=items.length
+ items.push({x:n%2?.69:.35,y:n===0?.38:.58,size:.42})
+ selectWindow(n,items)
+ })
+ if(!params.xrayScan)return
+ const n=scans().length
+ if(n>1)btn(tr(['Next frame','다음 프레임','Keyingi ramka'])+' · '+(selected+1)+'/'+n,()=>selectWindow((selected+1)%n))
+ btn(tr(['Remove frame','프레임 삭제','Ramkani o‘chirish'])+' '+(selected+1),()=>{
+ const items=scans();items.splice(selected,1);selectWindow(Math.max(0,selected-1),items)
+ })
+}
 function gesture(points){
  const r=source==='camera'?fit():{x:0,y:0,width:W,height:H}
  if(!r)return
- const g=spread(points.map(p=>scanPosition(p,r,W,H)).filter(Boolean),r.width,r.height,anchor,params.xraySize)
- anchor=g?.anchor
+ if(points.length===1&&anchor?.d!=null)return
+ if(points.length===1&&!anchor){
+ const x=points[0].x*W,y=points[0].y*H
+ const hits=scans().map((v,i)=>({...scanBounds(r,v),i})).filter(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
+ if(hits.length&&!hits.some(b=>b.i===selected))selectWindow(hits.at(-1).i)
+ }
+ const g=spread(points.map(p=>scanPosition(p,r,W,H)).filter(Boolean),r.width,r.height,anchor?.drag?null:anchor,params.xraySize)
+ anchor=g?.anchor||(g?{drag:true}:null)
  if(!g)return
  scanCenter={x:g.x,y:g.y}
  params.xraySize=+g.size.toFixed(2)
@@ -33,7 +66,7 @@ function gesture(points){
  if(input){input.value=params.xraySize;input.previousElementSibling.querySelector('span').textContent=params.xraySize}
 }
 import {clamp,handInput,stringHits,modes,notes,circuitConnected,nearestComponent,cameraFit,overlayPoint,viewportHandInput,handEdges,facePaths} from './core.js';
-import {renderXray,demoXray,scanPosition} from './xray.js';
+import {renderXray,demoXray,scanPosition,scanBounds} from './xray.js';
 const $=id=>document.getElementById(id);
 const modeMeta={
  trace:['⌖',['Live Trace','라이브 트레이스','Jonli kuzatuv'],['Camera overlay','카메라 오버레이','Kamera ustidagi tasvir'],['See hand and face landmarks directly on the live camera.','실시간 카메라 영상 위에서 손과 얼굴 랜드마크를 확인하세요.','Qo‘l va yuz nuqtalarini jonli kamera tasviri ustida ko‘ring.'],['Enable the camera, show your hands or face, and choose an overlay.','카메라를 켜고 손이나 얼굴을 보여 주세요.','Kamerani yoqing, qo‘l yoki yuzni ko‘rsating.']],
@@ -53,7 +86,7 @@ let lang=localStorage.getItem('holo-lang')||'en';if(!['en','ko','uz'].includes(l
 function resize(){let r=canvas.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.max(1,Math.round(W*dpr));canvas.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 function notice(text){$('notice').textContent=text}
 function setMode(next){mode=next;reset();renderLabels()}
-function reset(){pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
+function reset(){windows=[];selected=0;pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
 function renderLabels(){
  document.documentElement.lang=lang;$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(el=>{if(el.id==='notice'&&source!=='demo')return;el.textContent=t(el.dataset.t)});
  $('modes').replaceChildren(...modes.map(m=>{const b=document.createElement('button');b.className='mode-button';b.dataset.mode=m;b.setAttribute('aria-pressed',m===mode);const a=document.createElement('span');a.className='ico';a.textContent=modeMeta[m][0];const c=document.createElement('span');c.textContent=tr(modeMeta[m][1]);const sub=document.createElement('small');sub.textContent=tr(modeMeta[m][2]);c.append(sub);b.append(a,c);b.onclick=()=>setMode(m);return b}));
@@ -64,7 +97,7 @@ function renderControls(){
  function range(label,key,min,max,step){const wrap=document.createElement('div');wrap.className='control';let lab=document.createElement('label');lab.htmlFor='ctrl-'+key;lab.textContent=label;const out=document.createElement('span');out.textContent=params[key];lab.append(out);let inp=document.createElement('input');inp.id='ctrl-'+key;inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=params[key];inp.oninput=()=>{params[key]=Number(inp.value);out.textContent=inp.value};wrap.append(lab,inp);node.append(wrap)}
  function btn(label,fn){let b=document.createElement('button');b.className='secondary';b.textContent=label;b.onclick=fn;node.append(b)}
  if(mode==='trace'){const p=document.createElement('p');p.textContent=tr(['Overlay positions follow the camera image.','오버레이는 카메라 영상 위치를 따릅니다.','Effektlar kamera tasviridagi nuqtalarni kuzatadi.']);node.append(p)}
- if(mode==='xray'){btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}
+ if(mode==='xray'){windowControls(btn);btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}
  if(mode==='forge'){range(tr(['Scale','크기','O‘lcham']),'scale',.5,1.8,.05);range(tr(['Rotation speed','회전 속도','Aylanish tezligi']),'speed',0,2,.1)}
  if(mode==='particles'){range(tr(['Particle count','입자 수','Zarrachalar soni']),'density',100,1200,50);range(tr(['Motion','움직임','Harakat']),'speed',.2,2,.1)}
  if(mode==='draw'){range(tr(['Brush width','붓 두께','Chiziq qalinligi']),'width',1,12,1);let n=document.createElement('input');n.type='color';n.setAttribute('aria-label','Brush color');n.value=params.color;n.oninput=()=>params.color=n.value;node.append(n);btn(tr(['Clear drawing','그림 지우기','Rasmni tozalash']),()=>{strokes=[];stroke=null})}
@@ -89,7 +122,7 @@ function portalDraw(dt){portal=clamp(portal+(active?1:-.7)*dt*params.speed,.15,1
 function applyInput(p){if(!p){active=false;prev=null;stroke=null;grab=-1;return}pointer=p;active=!!p.pinch;if(mode==='draw'){if(active){if(!stroke){stroke={color:params.color,width:params.width,points:[]};strokes.push(stroke);if(strokes.length>180)strokes.shift()}if(stroke.points.length<5000)stroke.points.push({x:p.x,y:p.y})}else stroke=null}if(mode==='strings')for(const i of stringHits(prev,p))playTone(i);if(mode==='circuits'){if(active){if(grab<0)grab=nearestComponent(positions,p.x,p.y);if(grab>=0)positions[grab]={x:p.x,y:p.y}}else if(grab>=0){let target={x:[.27,.5,.73][grab],y:.53};if(Math.hypot(positions[grab].x-target.x,positions[grab].y-target.y)<.09)positions[grab]=target;grab=-1}}prev={...p}}
 function eventPoint(e,down){let r=canvas.getBoundingClientRect();return {x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height),pinch:down}}
 function moveScan(e){touches.set(e.pointerId,eventPoint(e,true));gesture([...touches.values()])}
-canvas.addEventListener('pointerdown',e=>{if(mode==='xray'){if(!params.xrayScan)return;scanDrag=true;canvas.setPointerCapture(e.pointerId);moveScan(e);return}if(source!=='demo')return;canvas.setPointerCapture(e.pointerId);applyInput(eventPoint(e,true))});canvas.addEventListener('pointermove',e=>{if(mode==='xray'){if(touches.has(e.pointerId))moveScan(e);return}if(source==='demo')applyInput(eventPoint(e,e.buttons>0||active))});for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(touches.delete(e.pointerId))anchor=null;scanDrag=touches.size>0;if(source==='demo')applyInput({...pointer,pinch:false})});canvas.addEventListener('keydown',e=>{if(mode==='xray'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();scanCenter={x:clamp(scanCenter.x+(e.key==='ArrowRight'?.04:e.key==='ArrowLeft'?-.04:0)),y:clamp(scanCenter.y+(e.key==='ArrowDown'?.04:e.key==='ArrowUp'?-.04:0))};return}if(source!=='demo')return;const delta={ArrowLeft:[-.03,0],ArrowRight:[.03,0],ArrowUp:[0,-.03],ArrowDown:[0,.03]};if(e.key===' '){e.preventDefault();applyInput({...pointer,pinch:!active})}else if(delta[e.key]){e.preventDefault();applyInput({x:clamp(pointer.x+delta[e.key][0]),y:clamp(pointer.y+delta[e.key][1]),pinch:active})}});
+canvas.addEventListener('pointerdown',e=>{if(mode==='xray'){if(!params.xrayScan)return;if(!touches.size)anchor=null;scanDrag=true;canvas.setPointerCapture(e.pointerId);moveScan(e);return}if(source!=='demo')return;canvas.setPointerCapture(e.pointerId);applyInput(eventPoint(e,true))});canvas.addEventListener('pointermove',e=>{if(mode==='xray'){if(touches.has(e.pointerId))moveScan(e);return}if(source==='demo')applyInput(eventPoint(e,e.buttons>0||active))});for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(touches.delete(e.pointerId)){anchor=null;touches.clear()}scanDrag=touches.size>0;if(source==='demo')applyInput({...pointer,pinch:false})});canvas.addEventListener('keydown',e=>{if(mode==='xray'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();scanCenter={x:clamp(scanCenter.x+(e.key==='ArrowRight'?.04:e.key==='ArrowLeft'?-.04:0)),y:clamp(scanCenter.y+(e.key==='ArrowDown'?.04:e.key==='ArrowUp'?-.04:0))};return}if(source!=='demo')return;const delta={ArrowLeft:[-.03,0],ArrowRight:[.03,0],ArrowUp:[0,-.03],ArrowDown:[0,.03]};if(e.key===' '){e.preventDefault();applyInput({...pointer,pinch:!active})}else if(delta[e.key]){e.preventDefault();applyInput({x:clamp(pointer.x+delta[e.key][0]),y:clamp(pointer.y+delta[e.key][1]),pinch:active})}});
 function fit(){const v=$('video');return cameraFit(W,H,v.videoWidth,v.videoHeight)}
 function mirrored(){return facing==='user'}
 function cameraBackdrop(){const v=$('video'),r=fit();ctx.fillStyle='#08090e';ctx.fillRect(0,0,W,H);if(!r||v.readyState<2)return;ctx.save();if(mirrored()){ctx.translate(r.x+r.width,r.y);ctx.scale(-1,1);ctx.drawImage(v,0,0,r.width,r.height)}else ctx.drawImage(v,r.x,r.y,r.width,r.height);ctx.restore()}
@@ -103,7 +136,7 @@ function trace(){if(source==='demo'){label(tr(['CAMERA PREVIEW','카메라 미�
 function xray(){
  const demo=source==='demo',r=demo?{x:0,y:0,width:W,height:H}:fit();if(!r)return;
  const data=demo?{pose:sample(W/H)}:{pose,faces:faceTracked,hands:tracked};
- const counts=renderXray(ctx,{...data,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,scan:params.xrayScan?{...scanCenter,size:params.xraySize}:null,wire:params.xrayWire,now:performance.now()});
+ const counts=renderXray(ctx,{...data,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
  if(!demo){
  const seen=i=>pose[i]&&!(pose[i].visibility<.45)
  const status=retry>performance.now()?tr(['Body tracking failed · retrying','전신 인식 오류 · 재시도 중','Tana modeli yuklanmadi · qayta urinish']):!poseModel?tr(['Loading body model…','모델 로딩 중','Tana modeli yuklanmoqda…']):!seen(11)||!seen(12)?tr(['Show both shoulders','양쪽 어깨를 보여 주세요','Ikkala yelkangizni ko‘rsating']):!seen(23)||!seen(24)?tr(['Upper body · step back for more','상체 · 뒤로 이동하세요','Yuqori tana · orqaga turing']):''

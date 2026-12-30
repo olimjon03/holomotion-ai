@@ -94,7 +94,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.save();c.lineJoin=c.lineCap='round'
  c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(a.x-b.x,b.y-a.y))
  c.scale(k*clamp(dist(p[11],p[12])/(220*k),.35,1.45),k)
- thorax(c,organs,time,p[11].x>p[12].x?1:-1,partial)
+ thorax(c,organs,time,pose[0]&&m?-1:1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
  if(!u||!v||dist(u,v)<.5)return
@@ -153,7 +153,14 @@ function vessel(c,path,w,blue=false){
  ink(c,path,w,null,blue?'#398ce7':'#df3849')
  ink(c,path,w*.32,null,blue?'#9cfcff':'#ffb399')
 }
+const atlas=typeof Image==='undefined'?null:new Image()
+if(atlas)atlas.src=new URL('./anatomy.webp',import.meta.url).href
+function atlasReady(){return atlas?.complete&&atlas.naturalWidth===1024}
 export function brain(c){
+ if(atlasReady()){
+ c.drawImage(atlas,299,0,412,351,-43,-6,86,61)
+ return
+ }
  c.save();c.lineCap=c.lineJoin='round'
  sides(c,s=>{
  tissue(c,'M1 18 Q-2 3 8 1 Q19 -1 25 6 Q35 7 38 18 Q48 26 39 36 Q37 44 24 42 Q17 49 6 43 Q0 41 1 30Z',0,0,32,46,'#ffb8ae','#944464')
@@ -177,6 +184,17 @@ export function faceBrain(c,f){
  c.restore()
 }
 function organsLayer(c,time,side){
+ if(atlasReady()){
+ c.save();c.scale(side,1)
+ const breath=Math.sin(time*.0015)
+ const paint=()=>c.drawImage(atlas,175,360,672,1176,-95,-37,190,326+breath*3)
+ paint()
+ const pulse=1+.028*Math.max(0,Math.sin(time*.0075))**6
+ c.beginPath();c.ellipse(9,65,33,34,0,0,Math.PI*2);c.clip()
+ c.translate(9,65);c.scale(pulse,pulse);c.translate(-9,-65);paint()
+ c.restore()
+ return
+ }
  c.save();c.scale(side,1);c.lineCap=c.lineJoin='round'
  sides(c,s=>{
  c.save();c.scale(1,1+.025*Math.sin(time*.0015))
