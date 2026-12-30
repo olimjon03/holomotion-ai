@@ -135,13 +135,18 @@ export function facialDetails(c,f,section=false){
  }
  }else{
  c.translate(turn*.56,Math.sin(f.pitch)*.39);c.scale(Math.max(.32,Math.cos(f.yaw)),1)
- oval(0,0,.55,.55,'#0c2332')
- oval(0,0,.48,.48,gradient(0,-.5,0,.5,['#174052','#80c0bd','#295674']))
- for(let j=0;j<48;j++){
- c.rotate(TAU/48);c.beginPath();c.moveTo(.23,0);c.lineTo(.46,.02)
- c.strokeStyle=j%3?'#112c4266':'#b3e2cbaa';c.lineWidth=.024;c.stroke()
+ const iris=c.createRadialGradient(0,0,.18,0,0,.59)
+ for(const [pos,color] of [[0,'#d1a55b'],[.24,'#718d69'],[.54,'#2b8386'],[.88,'#174152'],[1,'#071929']])iris.addColorStop(pos,color)
+ oval(0,0,.59,.59,iris)
+ for(let j=0;j<96;j++){
+ c.rotate(TAU/96);c.beginPath();c.moveTo(.218+.036*Math.sin(j*4),0)
+ c.quadraticCurveTo(.37,.025*Math.cos(j),.504+.04*Math.sin(7*j),.009)
+ c.strokeStyle=j%3?'#071e3455':'#c7ede98c';c.lineWidth=.011;c.stroke()
  }
- oval(0,0,.23,.23,'#04111b');oval(-.14,-.21,.103,.084,'#fffffff0')
+ oval(0,0,.233,.233,'#04111b')
+ oval(-.152,-.22,.093,.073,'#fffffff0')
+ oval(-.036,-.308,.032,.028,'#ffffffdc')
+ oval(.23,.295,.083,.036,'#b5eeff80')
  }
  c.restore()
  }
@@ -162,4 +167,27 @@ export function facialDetails(c,f,section=false){
  c.fill();c.lineWidth=.055;c.strokeStyle='#584857';c.stroke();c.restore()
  }
  }
+}
+
+// Local coordinates use the eye line as the rotation centre.
+export function skullSurface(eyes=true){
+ const parts=skullMesh.slice()
+ for(const s of [-1,1]){
+  ellipsoid(parts,[s*.245,.365,.082],[.169,.128,.074],{material:'socket'},14,28)
+  if(eyes)ellipsoid(parts,[s*.245,.365,.198],[.115,.103,.114],{material:'eye'},26,40)
+  tube(parts,[[s*.045,.277,.257],[s*.18,.226,.25],[s*.33,.246,.22],[s*.435,.34,.135]],[.036,.048,.049,.044],{},16)
+  tube(parts,[[s*.395,.355,.1],[s*.43,.414,.17],[s*.34,.489,.22],[s*.18,.5,.25],[s*.105,.43,.27]],[.045,.048,.044,.035,.028],{},16)
+  ellipsoid(parts,[s*.255,.51,.172],[.145,.094,.093],{},12,24)
+  ellipsoid(parts,[s*.1,.52,.209],[.052,.13,.071],{},12,24)
+ }
+ ellipsoid(parts,[0,.518,.261],[.071,.085,.029],{material:'socket'},12,24)
+ ellipsoid(parts,[0,.754,.132],[.226,.102,.09],{material:'socket'},10,20)
+ const verts=[],indices=[]
+ for(const {p,material} of parts){
+  const id=({tooth:15,socket:16,eye:17})[material]||14
+  const k=verts.length/4
+  for(const [x,y,z] of p)verts.push(x*1.44,(.38-y)*1.44,(z+.176)*1.44,id)
+  indices.push(k,k+1,k+2,k,k+2,k+3)
+ }
+ return {verts:new Float32Array(verts),indices:new Uint16Array(indices)}
 }

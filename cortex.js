@@ -1,3 +1,4 @@
+import {skullSurface} from './anatomy3d.js'
 // Indexed surface of the hemispheres, cerebellum and brainstem in model space.
 export function corticalMesh(){
  const verts=[],indices=[]
@@ -59,7 +60,7 @@ void main(){
  vec4 t=front*w.z+side*w.x+top*w.y;
  vec3 color=t.a>.03?t.rgb/t.a:vec3(.69,.39,.32);
  if(id>1.5)color=vec3(.85,.65,.53);
- if(id>2.5){
+ if(id>2.5&&id<13.5){
  vec2 uv=vec2(.5+p.x*.65,.608-p.y*.53);
  vec4 tissue=texture2D(atlas,uv);
  color=vec3(.83,.49,.47);
@@ -75,6 +76,25 @@ void main(){
  if(id>12.5)color=vec3(.47,.15,.23);
  if(id<9.5&&abs(id-4.)>.1)color=mix(color,tissue.rgb,.65*tissue.a*smoothstep(-.04,.16,p.z));
  color*=.96+.04*sin(p.y*123.+sin(p.x*66.)*2.);
+ }
+ if(id>13.5){
+  color=vec3(.92,.855,.735)*(.98+.018*sin(117.*p.y+35.*p.x)*cos(145.*p.z));
+  if(id>14.5)color=vec3(1.,.976,.898);
+  if(id>15.5)color=vec3(.105,.078,.092);
+  if(id>16.5){
+   vec2 eye=(vec2(abs(p.x),p.y)-vec2(.3528,.0216))/.158;
+   float r=length(eye);
+   color=vec3(.96,.95,.92);
+   if(p.z>.54){
+    float a=atan(eye.y,eye.x);
+    float ray=.12*sin(63.*a+8.*r)+.09*sin(107.*a-5.*r);
+    vec3 iris=mix(vec3(.64,.41,.16),vec3(.06,.45,.48),smoothstep(.19,.46,r))+ray;
+    iris=mix(iris,vec3(.025,.09,.13),smoothstep(.42,.56,r));
+    color=mix(iris,color,smoothstep(.55,.59,r));
+    color=mix(vec3(.012,.024,.04),color,smoothstep(.206,.23,r));
+    color+=vec3(.86)*(1.-smoothstep(.04,.096,length(eye-vec2(.14,.19))));
+   }
+  }
  }
  if(id>.5&&id<1.5)color*=.83+.12*sin(p.y*175.);
  float light=.61+.47*max(0.,dot(n,normalize(vec3(-.47,.65,.73))));
@@ -175,7 +195,7 @@ export function model(kind,yaw,pitch){
  const v=views[kind]
  if(!v.img.naturalWidth)return null
  if(!v.draw){
- const mesh=kind==='brain'?corticalMesh():torsoMesh()
+ const mesh=kind==='brain'?corticalMesh():kind==='torso'?torsoMesh():skullSurface(kind==='skull')
  try{v.draw=renderer(v.img,boxes,mesh)}catch(e){console.warn(e)}
  if(!v.draw)v.draw=software(mesh,kind)
  }
@@ -187,7 +207,7 @@ function software({verts,indices},kind){
  const n=384;canvas.width=canvas.height=n
  const ctx=canvas.getContext('2d'),pic=ctx.createImageData(n,n),depth=new Float32Array(n*n)
  const points=new Float32Array(verts.length)
- const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643]
+ const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643,0xe9dbbf,0xfff7de,0x201923,0xeaecee]
  let last=''
  return (a,b)=>{
  const key=a.toFixed(2)+','+b.toFixed(2)
@@ -206,7 +226,11 @@ function software({verts,indices},kind){
  const dz=points[k+2]-z,ez=points[l+2]-z
  const dx=(dz*h-ez*v)/det*n*.455,dy=(ez*u-dz*w)/det*n*.455
  const light=.55+.54*Math.max(0,(1+.35*dx+.56*dy)/Math.hypot(1,dx,dy))
- const rgb=colors[verts[j+3]]
+ let rgb=colors[verts[j+3]]
+ if(verts[j+3]===17&&verts[j+2]>.54){
+ const iris=Math.hypot(Math.abs(verts[j])-.3528,verts[j+1]-.0216)
+ if(iris<.098)rgb=iris<.038?0x091722:0x287d82
+ }
  for(let Y=Math.ceil(y+Math.min(0,v,h));Y<=y+Math.max(0,v,h);Y++)
  for(let X=Math.ceil(x+Math.min(0,u,w));X<=x+Math.max(0,u,w);X++){
  const t=((X-x)*h-(Y-y)*w)/det,s=((Y-y)*u-(X-x)*v)/det

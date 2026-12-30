@@ -138,3 +138,17 @@ test('eye section and dental arches render in profile',()=>{
  for(const section of [false,true])for(const a of [-1.45,0,1.45])facialDetails(ctx,profile(a),section)
  assert.ok(ellipses>30)
 })
+import {skullSurface} from '../anatomy3d.js'
+test('skull has teeth and sockets with optional eyes, valid indices and full rotation clearance',()=>{
+ for(const eyes of [true,false]){
+ const {verts,indices}=skullSurface(eyes)
+ const ids=new Set()
+ assert.ok(verts.length/4<65536&&indices.every(i=>i<verts.length/4))
+ for(let i=0;i<verts.length;i+=4){
+ ids.add(verts[i+3])
+ assert.ok(Math.hypot(verts[i],verts[i+1],verts[i+2])<1.099)
+ }
+ assert.equal(ids.has(17),eyes)
+ assert.ok(ids.has(14)&&ids.has(15)&&ids.has(16))
+ }
+})

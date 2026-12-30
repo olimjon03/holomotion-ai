@@ -1,17 +1,29 @@
 import {model as anatomyModel} from './cortex.js'
 let orbitDrag=null
 function orbitView(kind){
- params.view=kind;params.orbit=0;params.elevation=0;params.spin=false
+ params.view=kind;params.orbit=0;params.elevation=0;params.spin=false;params.boneOpacity=.38;params.eyes=true
  orbitDrag=null;renderControls()
 }
 function showModel(){
  const a=params.orbit*Math.PI/180,b=params.elevation*Math.PI/180
- const surface=anatomyModel(params.view,a,b)
+ const skull=params.view==='skull'
+ const surface=anatomyModel(skull&&!params.eyes?'emptySkull':params.view,a,b)
  const size=Math.min(W*.96,H*.81)
  const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.62)
  g.addColorStop(0,'#203852');g.addColorStop(1,'#050912');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
  if(surface)ctx.drawImage(surface,(W-size)/2,(H-size)/2+H*.045,size,size)
- label((params.view==='brain'?tr(['Brain','뇌','Miya']):tr(['Organs','장기','A’zolar']))+'  ·  '+Math.round(params.orbit)+'°',W/2,H*.09,'#dff6ff',13)
+ if(skull&&surface){
+ const brain=anatomyModel('brain',a,b)
+ if(brain){
+ const diameter=size*.712
+ const y=H*.545-size*.455*.246*Math.cos(b)
+ ctx.drawImage(brain,(W-diameter)/2,y-diameter/2,diameter,diameter)
+ ctx.save();ctx.globalAlpha=params.boneOpacity
+ ctx.drawImage(surface,(W-size)/2,(H-size)/2+H*.045,size,size)
+ ctx.restore()
+ }
+ }
+ label((skull?tr(['Skull','두개골','Bosh suyagi']):params.view==='brain'?tr(['Brain','뇌','Miya']):tr(['Organs','장기','A’zolar']))+'  ·  '+Math.round(params.orbit)+'°',W/2,H*.09,'#dff6ff',13)
 }
 function syncOrbit(){
  for(const k of ['orbit','elevation']){
@@ -151,10 +163,15 @@ function renderControls(){
  function btn(label,fn){let b=document.createElement('button');b.className='secondary';b.textContent=label;b.onclick=fn;node.append(b)}
  if(mode==='trace'){const p=document.createElement('p');p.textContent=tr(['Overlay positions follow the camera image.','오버레이는 카메라 영상 위치를 따릅니다.','Effektlar kamera tasviridagi nuqtalarni kuzatadi.']);node.append(p)}
  if(mode==='xray'){
+ if(params.view!=='skull')btn(tr(['Skull 360°','두개골 360°','Bosh suyagi 360°']),()=>orbitView('skull'))
  if(params.view!=='brain')btn(tr(['Brain 360°','뇌 360°','Miya 360°']),()=>orbitView('brain'))
  if(params.view!=='torso')btn(tr(['Organs 360°','장기 360°','A’zolar 360°']),()=>orbitView('torso'))
  if(params.view){
  btn(tr(['Back to X-Ray','엑스레이로 돌아가기','X-Rayga qaytish']),()=>orbitView(null))
+ if(params.view==='skull'){
+ range(tr(['Skull opacity','두개골 불투명도','Suyak xiraligi']),'boneOpacity',0,1,.01)
+ btn(params.eyes?tr(['Hide eyes','눈 숨기기','Ko‘zlarni yashirish']):tr(['Show eyes','눈 보이기','Ko‘zlarni ko‘rsatish']),()=>{params.eyes=!params.eyes;renderControls()})
+ }
  range(tr(['Rotation °','회전 °','Burilish °']),'orbit',0,360,1)
  range(tr(['Tilt °','기울기 °','Egilish °']),'elevation',-90,90,1)
  const tip=document.createElement('p')
