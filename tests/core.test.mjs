@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {handInput,stringHits,circuitConnected,nearestComponent,modes,clamp} from '../core.js';
-test('frozen modes and bounds',()=>{assert.equal(modes.length,7);assert.equal(new Set(modes).size,7);assert.equal(clamp(-1),0);assert.equal(clamp(2),1)});
+test('frozen modes and bounds',()=>{assert.equal(modes.length,8);assert.equal(new Set(modes).size,8);assert.equal(clamp(-1),0);assert.equal(clamp(2),1)});
 test('hand inputs mirror and pinch',()=>{const p=Array.from({length:21},()=>({x:.5,y:.5}));p[0]={x:.5,y:.8};p[9]={x:.5,y:.4};p[8]={x:.3,y:.4};p[4]={x:.31,y:.41};assert.equal(handInput(p).pinch,true);assert.equal(handInput(p).x,.7);p[4]={x:.7,y:.7};assert.equal(handInput(p).pinch,false);assert.equal(handInput([]),null)});
 test('strings only trigger crossing while pressed',()=>{assert.deepEqual(stringHits({y:.2},{y:.8,pinch:true}),[0,1,2,3,4,5]);assert.deepEqual(stringHits({y:.2},{y:.8,pinch:false}),[]);assert.deepEqual(stringHits({y:.3},{y:.3,pinch:true}),[])});
 test('circuit requires three positions',()=>{const p=[{x:.27,y:.53},{x:.5,y:.53},{x:.73,y:.53}];assert.equal(circuitConnected(p),true);assert.equal(nearestComponent(p,.5,.53),1);p[2].y=.9;assert.equal(circuitConnected(p),false);assert.equal(nearestComponent(p,0,0),-1)});

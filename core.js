@@ -10,7 +10,7 @@ export function stringHits(previous,current,count=6){
  const hits=[];for(let i=0;i<count;i++){const y=.25+i*.5/(count-1);if((previous.y<y&&current.y>=y)||(previous.y>y&&current.y<=y))hits.push(i)}
  return hits;
 }
-export const modes=['trace','forge','particles','draw','strings','circuits','portal'];
+export const modes=['trace','xray','forge','particles','draw','strings','circuits','portal'];
 export const notes=[130.81,164.81,196,261.63,329.63,392];
 export function circuitConnected(pos){return Array.isArray(pos)&&pos.length===3&&pos.every((p,i)=>Math.hypot(p.x-[.27,.5,.73][i],p.y-.53)<.075)}
 export function nearestComponent(pos,x,y){let idx=-1,best=.11;pos.forEach((p,i)=>{const d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;idx=i}});return idx}

@@ -27,12 +27,15 @@ The web application opens in **Live Trace**, with the camera off by default, so 
 | Experiment | Interaction | Initial implementation |
 | :-- | :-- | :-- |
 | Live Trace | View live hand and optional face landmarks | Shared aspect-preserving camera/overlay transform; no identification |
+| X-Ray | Follow the face and hands with a stylized skull and articulated hand bones | Landmark-driven graphic with adjustable opacity and tracking frames; not medical imaging |
 | Holo Forge | Rotate and scale a virtual 3D form | Procedural projected wireframe |
 | Particle Lab | Attract or repel particles | Up to 1,200 simulated particles |
 | Air Canvas | Draw with press/pinch and release | Persistent coloured 2D strokes |
 | Air Strings | Cross strings with press/pinch | Six independent synthesized tones; explicit audio opt-in |
 | Virtual Circuits | Move battery, resistor and LED into slots | Illustrative closed-loop rule, not an electrical solver |
 | Gesture Portal | Open and tilt a layered portal | Animated geometric illusion |
+
+The X-Ray experiment also offers an explicitly synthetic preview without a camera. The skull is a procedural illustration fitted to face landmarks, and hand bones follow detected joints; neither represents actual internal anatomy or measured depth.
 
 ### Architecture
 
@@ -99,7 +102,7 @@ Open http://localhost:8080. Select a scene, then use mouse/touch or keyboard (ar
 
 ### Verification and boundaries
 
-- Unit checks: normalized input, landmark validity and mirrored pinch, string crossings, circuit positioning and seven modes, aspect-preserving camera mapping and overlay indices.
+- Unit checks: normalized input, landmark validity and mirrored pinch, string crossings, circuit positioning and eight modes, aspect-preserving camera mapping and overlay indices.
 - JavaScript syntax checks passed.
 - Browser smoke test source covers mode switching, draw, circuit manipulation, three languages and mobile overflow. The local Chromium binary was missing; the browser test has **not** been executed successfully.
 - Live physical camera, CDN model loading and actual hand/face landmark accuracy have not been tested. Camera mode can fail if model network access or permission is unavailable; pointer demo remains available.
@@ -119,6 +122,7 @@ HoloMotion AI는 손의 움직임을 인터랙티브 가상 장면으로 변환�
 | 실험 | 조작 방식 | 초기 구현 |
 | :-- | :-- | :-- |
 | Live Trace | 실시간 손·얼굴 랜드마크 보기 | 비율 유지 카메라·오버레이 좌표 변환, 신원 인식 없음 |
+| X-Ray | 얼굴 및 손 움직임을 따라가는 두개골과 손가락 뼈 | 랜드마크 기반 시각 효과, 투명도 및 추적 프레임 설정, 의료 영상 아님 |
 | Holo Forge | 가상 3D 형태 회전·크기 조절 | 절차적 와이어프레임 투영 |
 | Particle Lab | 입자 끌어당기기·밀어내기 | 최대 1,200개 시뮬레이션 입자 |
 | Air Canvas | 누르거나 집어서 그리기 | 색상과 굵기를 선택하는 2D 드로잉 |
@@ -192,4 +196,4 @@ http://localhost:8080 을 열고 실험을 선택합니다. 마우스, 터치 �
 
 ---
 
-HoloMotion AI · v0.2 · Independent portfolio prototype
+HoloMotion AI · v0.3 · Independent portfolio prototype

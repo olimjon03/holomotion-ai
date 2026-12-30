@@ -16,3 +16,7 @@ User explicitly requested separate GitHub repository, Vercel connection and link
 GitHub main was published and the existing Vercel project was connected with the user's authorization; the production demo URL is unchanged. Redesigned the studio around a single live viewport: original orbital mark, violet/mint palette, bottom effect selector, seven modes including Live Trace. Camera frames and hand/optional face landmark overlays share an aspect-preserving transform; only front-camera input is mirrored. Models load after camera permission; model failure does not disable live preview. No face identity recognition, distance claims, private footage or recording.
 
 Seven Node tests and JS syntax checks passed. Local Chromium executable is missing; physical camera and CDN inference remain untested.
+
+## 2026-12-30 KST — v0.3 X-Ray overlay
+Added an original procedural skull and articulated hand-bone effect to the live viewport, with optional tracking frames, opacity control, and explicit synthetic camera-free preview. The skull is fitted to projected facial landmarks and approximate head roll; each hand uses its 21 tracked joints. Front-camera mirroring and aspect-preserving mapping are shared with existing overlays. No internal anatomy, calibrated distance, or medical measurements are inferred. Existing experiments remain available.
+All 11 Node tests passed, including synthetic rendering, geometry, mirroring, invalid inputs and visibility toggles. JavaScript syntax passed. Physical-camera tracking and real-world accuracy still require testing.
