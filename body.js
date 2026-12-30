@@ -32,7 +32,7 @@ function ring(c,x,y,a,b,color='#a3dcff44',edge='#c3f2ff99'){
 function sides(c,fn){
  for(const s of [-1,1]){c.save();c.scale(s,1);fn(s);c.restore()}
 }
-function skull(c,l,r,L){
+function skull(c,l,r,L,organs){
  const o=mid(l,r)
  c.save();c.translate(o.x,o.y);c.rotate(Math.atan2(l.y-r.y,l.x-r.x)+(l.x<r.x?Math.PI:0))
  const k=clamp(dist(l,r)/90,L/380,L/255)
@@ -47,33 +47,13 @@ function skull(c,l,r,L){
  ink(c,'M1 1 L8 16 Q7 20 0 17Z',1,'#021427')
  for(let j=0;j<5;j++)for(let y of [29,36]) ring(c,2+j*4,y-j*.28,1.65,3,'#edffffad')
  })
+ if(organs){c.translate(0,-65);brain(c)}
  c.restore()
 }
 function thorax(c,organs,time,side,partial){
  if(partial){c.beginPath();c.rect(-160,-60,320,265);c.clip()}
  ink(c,'M-34 -50 Q-31 -15 -107 -9 Q-139 -4 -115 87 C-90 190 -78 173 -101 263 Q-106 333 0 340 Q106 333 101 263 C78 173 90 190 115 87 Q139 -4 107 -9 Q31 -15 34 -50Z',2,'#428eb733','#93d8ff4a')
- if(organs){
- const breath=Math.sin(time*.0015)
- c.save();c.scale(1,1+.018*breath)
- sides(c,()=>{
- ink(c,'M18 8 C58 -21 114 71 94 176 Q62 148 23 163 C4 138 14 92 17 73Z',2,'#001326da','#68c1e78a')
- for(let j=0;j<8;j++){
- const y=29+j*16,x=46+37*Math.sin(j*.32)
- ink(c,`M0 55 Q32 76 ${x} ${y} M32 75 Q49 93 ${x-8} ${y+10}`,2,null,'#96d1ea54')
- }
- ink(c,'M20 166 Q62 148 94 177',4,null,'#c3e8ff75')
- })
- c.restore()
- for(let i=0;i<14;i++)ring(c,0,-31+i*6,8,2,'#00324955','#9fdfff55')
- c.save();c.scale(side,1)
- ink(c,'M-5 104 C-29 38 32 39 26 82 L26 167',13,null,'#b8e4ff54')
- c.translate(13,124)
- const beat=1+.04*Math.pow(Math.max(0,Math.sin(time*.0075)),6)
- c.scale(beat,beat)
- ink(c,'M-30 0 C-34 -36 -4 -40 18 -26 C40 -12 48 21 34 35 Q-35 35 -30 0Z',2,'#b2dcf28a')
- ink(c,'M-9 -24 Q15 -6 16 24 M-3 -13 L24 0',2,null,'#def6ff76')
- c.restore()
- }
+ if(organs)c.globalAlpha*=.58
  for(let i=0;i<24;i++){
  const y=i<7?-50+i*8:i<19?6+(i-7)*14:177+(i-19)*17
  c.save();c.translate(0,y);c.scale(.65+i*.029,.57+i*.03)
@@ -97,6 +77,7 @@ function thorax(c,organs,time,side,partial){
  for(let i=0;i<4;i++)ring(c,14-i*2,267+i*10,3,3,'#052440')
  })
  ink(c,'M-10 13 H10 L6 114 0 128 -6 114Z',2,'#ccedff45')
+ if(organs){c.globalAlpha=Math.min(1,c.globalAlpha/.58);organsLayer(c,time,side)}
 }
 export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hands=true){
  const p=pose.map(v=>v&&!(v.visibility<.45)?overlayPoint(v,r,m):null)
@@ -128,11 +109,15 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  ink(c,d,0,g)
  c.scale(1/w,1/h)
  for(const y of [.073*h,.927*h])ring(c,0,y,w*.83,Math.min(w,h*.055),'#ccedff55')
+ if(organs&&w>=6){
+
+ for(const s of [-1,1])vessel(c,`M${s*w*.37} 0 Q${s*w*.55} ${h*.55} ${s*w*.3} ${h}`,Math.max(1,w*.15),s<0)
+ }
  if(wire)for(let j=2;j<9;j++)ring(c,0,h*j/10,w*.6,1,'transparent','#c5f3ff55')
  c.restore()
  }
  const hasHead=head&&p[7]&&p[8]
- if(hasHead){bone(mid(p[7],p[8]),a,10);skull(c,p[7],p[8],L)}
+ if(hasHead){bone(mid(p[7],p[8]),a,10);skull(c,p[7],p[8],L,organs)}
  for(let i=0;i<2;i++){
  const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
  bone(at(11),e,14);bone(e,w,7,-7);bone(e,w,6,7)
@@ -155,4 +140,84 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  }
  }
  c.restore();return !!hasHead
+}
+
+// Stylized anatomy, independent of any biometric measurements.
+function tissue(c,d,x,y,w,h,light,deep){
+ const g=c.createLinearGradient(x,y,x+w,y+h)
+ g.addColorStop(0,deep);g.addColorStop(.34,light);g.addColorStop(.7,deep);g.addColorStop(1,'#261735e0')
+ ink(c,d,1,g,'#ffdfdb99')
+}
+function vessel(c,path,w,blue=false){
+ ink(c,path,w+1,null,'#1a102b88')
+ ink(c,path,w,null,blue?'#398ce7':'#df3849')
+ ink(c,path,w*.32,null,blue?'#9cfcff':'#ffb399')
+}
+export function brain(c){
+ c.save();c.lineCap=c.lineJoin='round'
+ sides(c,s=>{
+ tissue(c,'M1 18 Q-2 3 8 1 Q19 -1 25 6 Q35 7 38 18 Q48 26 39 36 Q37 44 24 42 Q17 49 6 43 Q0 41 1 30Z',0,0,32,46,'#ffb8ae','#944464')
+ for(const d of [
+ 'M4 13 Q5 5 12 7 T22 6 M14 8 Q19 17 27 12 Q34 11 35 20',
+ 'M3 22 Q4 15 10 16 C19 19 13 25 22 23 S26 15 31 19',
+ 'M6 38 Q2 27 10 26 T21 30 Q28 36 33 29 T41 28',
+ 'M12 33 Q16 42 24 37 T35 36 M7 11 L9 16 M27 23 L31 30']){
+ ink(c,d,3.4,null,'#592441bb');ink(c,d,1.2,null,'#ffded4bc')
+ }
+ vessel(c,'M12 60 Q12 44 18 34 T31 24 M18 34 Q11 30 10 19 M24 29 Q29 20 24 14',1.35,s<0)
+ vessel(c,'M12 33 L6 30 M26 26 L36 24 M11 25 L6 21 M26 18 L30 15',.65,s<0)
+ })
+ c.restore()
+}
+export function faceBrain(c,f){
+ c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
+ c.scale(f.w/100,f.h/137);c.translate(f.yaw*7,-21)
+ brain(c)
+ sides(c,s=>vessel(c,'M12 59 Q35 60 36 84 Q37 105 21 121 L26 165 M36 87 L26 95 19 97 M34 74 L44 67',1.1,s<0))
+ c.restore()
+}
+function organsLayer(c,time,side){
+ c.save();c.scale(side,1);c.lineCap=c.lineJoin='round'
+ sides(c,s=>{
+ c.save();c.scale(1,1+.025*Math.sin(time*.0015))
+ tissue(c,'M20 27 C34 -16 78 27 89 86 Q99 126 94 166 Q65 146 38 158 C11 157 27 126 16 105 Q8 82 20 27Z',16,12,75,150,'#eba8adbc','#6e40599c')
+ ink(c,'M0 41 Q1 65 32 78 L60 123 M32 78 L62 55 M39 90 L75 87',5,null,'#b5efffd9')
+ for(let j=0;j<8;j++){
+ const y=34+j*14,x=45+34*Math.sin(j*.34)
+ ink(c,`M32 78 Q49 ${y} ${x} ${y} m-10 0 l8 -9`,1.4,null,'#ffece6ba')
+ }
+ c.restore()
+ tissue(c,'M46 198 C79 178 80 242 59 237 Q43 236 48 220 Q35 210 46 198Z',42,191,30,43,'#f29778','#8d354a')
+ vessel(c,'M7 201 L40 201 50 208 M12 262 L53 303',3.6,s<0)
+ vessel(c,'M12 66 Q19 26 16 -45 M16 21 Q51 1 102 7',4,s<0)
+ })
+ vessel(c,'M-6 89 C-16 35 26 44 13 82 L7 254 12 264',9)
+ vessel(c,'M-14 47 L-6 256 -12 265',6,true)
+ tissue(c,'M-90 170 Q-49 139 23 167 C23 181 -42 217 -83 207Z',-82,154,98,56,'#c76b52','#692435')
+ tissue(c,'M22 151 C17 184 55 145 65 174 S39 220 9 205 L-5 211 Q-12 198 12 193 Q25 187 16 155Z',12,152,41,58,'#ffb295','#9d4751')
+ for(let j=0;j<5;j++){
+ const y=219+j*10
+ ink(c,`M-36 ${y} C-12 ${y-13} 7 ${y+12} 37 ${y}`,8,null,'#df987dce')
+ }
+ ink(c,'M-48 257 L-52 229 Q-54 208 -36 211 Q0 218 40 210 Q56 207 52 226 L49 263 Q46 278 20 271 L2 288',11,null,'#b76e62df')
+ c.translate(12,122)
+ const pulse=1+.065*Math.max(0,Math.sin(time*.0075))**6
+ c.scale(pulse,pulse)
+ vessel(c,'M-6 -20 Q-21 -49 5 -52 Q18 -55 13 -26',11)
+ vessel(c,'M-3 -8 Q-3 -35 22 -36 L32 -38',9,true)
+ tissue(c,'M-25 -12 Q-33 -37 -10 -28 Q4 -19 16 -24 C42 -21 40 13 30 37 Q-35 25 -25 -12Z',-30,-24,59,55,'#ff8074','#951735')
+ vessel(c,'M-19 -15 Q10 -8 14 7 L26 32 M10 0 L25 -6 M17 14 L5 18 M-5 -10 L-12 8',2.3)
+ vessel(c,'M22 26 Q8 5 7 -12 L15 -22 M10 4 L-4 8',1.8,true)
+ c.restore()
+}
+export function anatomyInset(c,r,time,title){
+ const w=Math.min(r.width*.30,r.height*.38,220),h=w*1.68
+ c.save();c.translate(r.x+r.width-w-8,r.y+(r.height-h)*.5)
+ c.fillStyle='#06152bef';c.fillRect(0,0,w,h)
+ c.strokeStyle='#87d5ff88';c.lineWidth=1;c.strokeRect(0,0,w,h)
+ c.fillStyle='#c2edff';c.textAlign='center';c.font='bold '+Math.min(12,w*.082)+'px monospace'
+ c.fillText(title,w*.5,w*.14,w*.92)
+ c.translate(w*.5,w*.32);c.scale(w/254,w/254)
+ thorax(c,true,time,1,false)
+ c.restore()
 }

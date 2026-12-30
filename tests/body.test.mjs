@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {sample,spread} from '../body.js'
-import {renderXray} from '../xray.js'
+import {renderXray,demoXray} from '../xray.js'
 test('pinch drag, expand, shrink, release',()=>{
  const a={x:.3,y:.5},b={x:.6,y:.5}
  const move=(p,k)=>spread(p,600,600,k,.5)
@@ -23,10 +23,10 @@ for(const width of [360,960])test('simulate body and scan '+width,()=>{
 })
 test('chest layer toggles independently, including mirrored poses',()=>{
  function gradients(organs,mirror,pose){
- let ellipses=0
- const c=new Proxy({},{get:(o,k)=>o[k]??(()=>{if(k==='ellipse')ellipses++;return {addColorStop(){}}})})
+ let gradientCount=0
+ const c=new Proxy({},{get:(o,k)=>o[k]??(()=>{if(k==='createLinearGradient')gradientCount++;return {addColorStop(){}}})})
  renderXray(c,{pose,organs,mirror,rect:{x:0,y:0,width:450,height:800},now:325})
- return ellipses
+ return gradientCount
  }
  const p=sample(450/800)
  assert.ok(gradients(true,true,p)>gradients(false,true,p))
@@ -50,4 +50,19 @@ test('live close-up renders chest with both hips out of frame and no face or han
  })})
  renderXray(c,{pose,rect:{x:12,y:0,width:320,height:560},mirror:true,demo:false})
  assert.ok(strokes>100)
+})
+test('face and hand alone show brain and a separate torso even with a scan window',()=>{
+ for(const organs of [true,false]){
+ let panel=0, gradients=0
+ const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
+ if(k==='fillText'&&args[0]==='SIMULATION')panel++
+ if(k==='createLinearGradient')gradients++
+ for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))
+ return {width:42,addColorStop(){}}
+ })})
+ const result=renderXray(c,{...demoXray(),organs,rect:{x:0,y:0,width:640,height:480},mirror:true,scan:{x:.5,y:.5,size:.5}})
+ assert.equal(result.faces,1)
+ assert.equal(panel,organs?1:0)
+ assert.equal(gradients>5,organs)
+ }
 })
