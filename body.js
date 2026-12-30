@@ -49,7 +49,8 @@ function skull(c,l,r,L){
  })
  c.restore()
 }
-function thorax(c,organs,time,side){
+function thorax(c,organs,time,side,partial){
+ if(partial){c.beginPath();c.rect(-160,-60,320,265);c.clip()}
  ink(c,'M-34 -50 Q-31 -15 -107 -9 Q-139 -4 -115 87 C-90 190 -78 173 -101 263 Q-106 333 0 340 Q106 333 101 263 C78 173 90 190 115 87 Q139 -4 107 -9 Q31 -15 34 -50Z',2,'#428eb733','#93d8ff4a')
  if(organs){
  const breath=Math.sin(time*.0015)
@@ -99,14 +100,20 @@ function thorax(c,organs,time,side){
 }
 export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hands=true){
  const p=pose.map(v=>v&&!(v.visibility<.45)?overlayPoint(v,r,m):null)
- if(![11,12,23,24].every(i=>p[i]))return false
- const a=mid(p[11],p[12]),b=mid(p[23],p[24]),L=dist(a,b)
- if(L<10)return false
+ if(!p[11]||!p[12])return false
+ const a=mid(p[11],p[12])
+ const partial=!p[23]||!p[24]
+ const dx=p[12].x-p[11].x,dy=p[12].y-p[11].y
+ const scale=Math.sign(dx||1)*300/220
+ const b=partial?{x:a.x-dy*scale,y:a.y+dx*scale}:mid(p[23],p[24])
+ const L=dist(a,b)
+ if(!Number.isFinite(L)||L<10)return false
+ if(partial)for(const i of [23,24,25,26,27,28,29,30,31,32])p[i]=null
  const k=L/300
  c.save();c.lineJoin=c.lineCap='round'
  c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(a.x-b.x,b.y-a.y))
  c.scale(k*clamp(dist(p[11],p[12])/(220*k),.35,1.45),k)
- thorax(c,organs,time,p[11].x>p[12].x?1:-1)
+ thorax(c,organs,time,p[11].x>p[12].x?1:-1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
  if(!u||!v||dist(u,v)<.5)return

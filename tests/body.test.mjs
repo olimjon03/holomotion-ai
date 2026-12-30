@@ -32,5 +32,22 @@ test('chest layer toggles independently, including mirrored poses',()=>{
  assert.ok(gradients(true,true,p)>gradients(false,true,p))
  assert.equal(gradients(true,true,p),gradients(true,false,p))
  p[23].visibility=.1
+ assert.ok(gradients(true,false,p)>0)
+ p[24]=undefined
+ assert.ok(gradients(true,true,p)>0)
+ p[11].visibility=.1
  assert.equal(gradients(true,false,p),0)
+})
+test('live close-up renders chest with both hips out of frame and no face or hands',()=>{
+ const pose=[]
+ pose[11]={x:.82,y:.41,visibility:.98}
+ pose[12]={x:.18,y:.44,visibility:.99}
+ let strokes=0
+ const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
+ if(k==='stroke')strokes++
+ for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))
+ return {addColorStop(){}}
+ })})
+ renderXray(c,{pose,rect:{x:12,y:0,width:320,height:560},mirror:true,demo:false})
+ assert.ok(strokes>100)
 })

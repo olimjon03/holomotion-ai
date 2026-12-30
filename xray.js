@@ -91,8 +91,8 @@ export function renderXray(ctx,{organs=true,pose=[],faces=[],hands=[],rect,mirro
  if(showFace&&showFrame&&b)for(const f of faces)markers(ctx,f,rect,mirror);
  ctx.save();if(b){ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip()}
  ctx.globalAlpha=clamp(opacity,.15,1);
- if(pose[11]&&pose[12]){
- ctx.save();ctx.fillStyle='#001021cc';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
+ if([11,12].every(i=>pose[i]&&!(pose[i].visibility<.45))){
+ ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
  if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!faces.length,showHands))count.faces++
  }
  if(showFace)for(const f of faces){const base=skullFrame(f,rect,mirror);if(!base)continue;first??=base;renderSkullVolume(ctx,base,{wire});count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
