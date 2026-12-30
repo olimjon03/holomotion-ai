@@ -118,7 +118,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.restore()
  }
  const hasHead=head&&p[7]&&p[8]
- if(hasHead){bone(mid(p[7],p[8]),a,10);skull(c,p[7],p[8],L,organs)}
+ if(p[7]&&p[8])bone(mid(p[7],p[8]),a,10);if(hasHead){skull(c,p[7],p[8],L,organs)}
  for(let i=0;i<2;i++){
  const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
  bone(at(11),e,14);bone(e,w,7,-7);bone(e,w,6,7)

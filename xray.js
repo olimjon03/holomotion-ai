@@ -118,7 +118,7 @@ export function renderXray(ctx,{headTrack=null,organs=true,insetTitle='SIMULATIO
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
  if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands))count.faces++
  }
- if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs)faceBrain(ctx,base);count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
+ if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs)faceBrain(ctx,base);count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire)
  if(organs){
  ctx.save();ctx.lineCap='round'
