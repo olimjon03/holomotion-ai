@@ -87,7 +87,7 @@ function thorax(c,organs,time,side){
  for(let i=0;i<12;i++){
  const y=4+i*14,w=46+53*Math.sin(i*.211),e=i<7?10:13+(i-6)*10
  const d=`M10 ${y} C${w*.79} ${y-21} ${w*1.54} ${y+20} ${e} ${y+39}`
- ink(c,d,9,null,'#8ad8ff32');ink(c,d,5,null,'#c6eeff8a');ink(c,d,2.5,null,'#224d7666')
+ ink(c,d,9,null,'#8ad8ff32');ink(c,d,5,null,'#c6eeff72');ink(c,d,2.5,null,'#224d7666')
  }
  ink(c,'M8 18 C45 17 58 -10 104 -3',10,null,'#9ecdec99')
  ink(c,'M8 15 C45 14 58 -13 104 -6',2)
@@ -114,8 +114,8 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.scale(k,k);c.translate(offset,0)
  const h=dist(u,v)/k
  if(w>=7){c.strokeStyle='#5598bd33';c.lineWidth=w*3.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,h);c.stroke()}
- const g=c.createLinearGradient(-w,0,w,0)
- for(const [t,col] of [[0,'#87caff66'],[.24,'#e3ffffcc'],[.38,'#8cceee88'],[.5,'#34628b77'],[.76,'#caf6ffcc'],[1,'#91ccff63']])g.addColorStop(t,col)
+ const g=c.createLinearGradient(-1,0,1,0)
+ for(const [t,col] of [[0,'#87caff66'],[.24,'#e3ffffcc'],[.38,'#8cceee88'],[.5,'#5685a688'],[.76,'#caf6ffcc'],[1,'#91ccff63']])g.addColorStop(t,col)
  c.scale(w,h)
  const d='M0 .018 C-1.9 .003 -.45 .13 -.5 .45 S-1.9 .99 0 .982 C1.9 .99 .55 .76 .48 .45 S1.9 .003 0 .018Z'
  ink(c,d,0,g)
