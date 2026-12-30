@@ -21,3 +21,16 @@ for(const width of [360,960])test('simulate body and scan '+width,()=>{
  }
  assert.ok(strokes>140)
 })
+test('chest layer toggles independently, including mirrored poses',()=>{
+ function gradients(organs,mirror,pose){
+ let ellipses=0
+ const c=new Proxy({},{get:(o,k)=>o[k]??(()=>{if(k==='ellipse')ellipses++;return {addColorStop(){}}})})
+ renderXray(c,{pose,organs,mirror,rect:{x:0,y:0,width:450,height:800},now:325})
+ return ellipses
+ }
+ const p=sample(450/800)
+ assert.ok(gradients(true,true,p)>gradients(false,true,p))
+ assert.equal(gradients(true,true,p),gradients(true,false,p))
+ p[23].visibility=.1
+ assert.equal(gradients(true,false,p),0)
+})

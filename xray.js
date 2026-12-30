@@ -84,7 +84,7 @@ function aperture(ctx,b,caption,now){
  const g=ctx.createLinearGradient(0,sy-12,0,sy+12);g.addColorStop(0,'#a8b2ff00');g.addColorStop(.5,'#b8b7ff18');g.addColorStop(1,'#a8b2ff00');ctx.fillStyle=g;ctx.fillRect(b.x,sy-12,b.w,24);
  ctx.strokeStyle='#e8e0ff80';ctx.beginPath();ctx.moveTo(b.x,sy);ctx.lineTo(b.x+b.w,sy);ctx.stroke();ctx.restore();
 }
-export function renderXray(ctx,{pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,wire=true,now=0}={}){
+export function renderXray(ctx,{organs=true,pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
  const b=scan?scanBounds(rect,scan):null;
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
@@ -92,12 +92,8 @@ export function renderXray(ctx,{pose=[],faces=[],hands=[],rect,mirror=false,opac
  ctx.save();if(b){ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip()}
  ctx.globalAlpha=clamp(opacity,.15,1);
  if(pose[11]&&pose[12]){
- ctx.save();ctx.fillStyle='#00172670';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
- body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)))
- if(!faces.length&&pose[7]&&pose[8]&&pose[7].visibility!==0&&!(pose[7].visibility<.5||pose[8].visibility<.5)){
- const center=mid(pose[7],pose[8]),w=Math.abs(pose[7].x-pose[8].x)
- faces=[demoXray().faces[0].map(v=>({x:center.x+(v.x-.4)*w/.1875,y:center.y+(v.y-.49)*w*rect.width/rect.height*4,z:0}))]
- }
+ ctx.save();ctx.fillStyle='#001021cc';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
+ if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!faces.length,showHands))count.faces++
  }
  if(showFace)for(const f of faces){const base=skullFrame(f,rect,mirror);if(!base)continue;first??=base;renderSkullVolume(ctx,base,{wire});count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire);count.hands++;if(showFrame&&!b)frame(ctx,trackingBounds(h.map(p=>overlayPoint(p,rect,mirror)),10),demo?'DEMO · HAND':'HAND · 21 POINTS')}
