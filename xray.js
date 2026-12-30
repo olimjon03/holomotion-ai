@@ -1,3 +1,4 @@
+import {body} from './body.js'
 import {overlayPoint,clamp,distance} from './core.js';
 import {renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
 
@@ -59,7 +60,7 @@ function frame(ctx,b,caption){
 }
 export function scanBounds(rect,scan={x:.5,y:.5,size:.64}){
  if(!rect||![rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)||rect.width<=0||rect.height<=0)return null;
- const size=clamp(Number.isFinite(scan.size)?scan.size:.64,.20,1),w=Math.min(rect.width,rect.height*1.02)*size,h=Math.min(rect.height,rect.width)*size;
+ const size=clamp(Number.isFinite(scan.size)?scan.size:.64,.20,1),w=Math.min(rect.width,rect.height*1.02)*size,h=rect.height*size;
  const x=rect.x+clamp(Number.isFinite(scan.x)?scan.x:.5,0,1)*rect.width-w/2,y=rect.y+clamp(Number.isFinite(scan.y)?scan.y:.5,0,1)*rect.height-h/2;
  return {x:clamp(x,rect.x,rect.x+rect.width-w),y:clamp(y,rect.y,rect.y+rect.height-h),w,h};
 }
@@ -83,17 +84,25 @@ function aperture(ctx,b,caption,now){
  const g=ctx.createLinearGradient(0,sy-12,0,sy+12);g.addColorStop(0,'#a8b2ff00');g.addColorStop(.5,'#b8b7ff18');g.addColorStop(1,'#a8b2ff00');ctx.fillStyle=g;ctx.fillRect(b.x,sy-12,b.w,24);
  ctx.strokeStyle='#e8e0ff80';ctx.beginPath();ctx.moveTo(b.x,sy);ctx.lineTo(b.x+b.w,sy);ctx.stroke();ctx.restore();
 }
-export function renderXray(ctx,{faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,wire=true,now=0}={}){
+export function renderXray(ctx,{pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
  const b=scan?scanBounds(rect,scan):null;
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
  if(showFace&&showFrame&&b)for(const f of faces)markers(ctx,f,rect,mirror);
  ctx.save();if(b){ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip()}
  ctx.globalAlpha=clamp(opacity,.15,1);
+ if(pose[11]&&pose[12]){
+ ctx.save();ctx.fillStyle='#00172670';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
+ body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)))
+ if(!faces.length&&pose[7]&&pose[8]&&pose[7].visibility!==0&&!(pose[7].visibility<.5||pose[8].visibility<.5)){
+ const center=mid(pose[7],pose[8]),w=Math.abs(pose[7].x-pose[8].x)
+ faces=[demoXray().faces[0].map(v=>({x:center.x+(v.x-.4)*w/.1875,y:center.y+(v.y-.49)*w*rect.width/rect.height*4,z:0}))]
+ }
+ }
  if(showFace)for(const f of faces){const base=skullFrame(f,rect,mirror);if(!base)continue;first??=base;renderSkullVolume(ctx,base,{wire});count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire);count.hands++;if(showFrame&&!b)frame(ctx,trackingBounds(h.map(p=>overlayPoint(p,rect,mirror)),10),demo?'DEMO · HAND':'HAND · 21 POINTS')}
  ctx.restore();
- if(b&&showFrame){const caption=demo?'SIMULATION SCAN':first?'SCAN | YAW '+Math.round(first.yaw*180/Math.PI)+'° EST.':'SCAN | MOVE TO SUBJECT';aperture(ctx,b,caption,now)}
+ if(b&&showFrame){const caption=demo?'SIMULATION SCAN':pose.length?'BODY · SIMULATION':first?'SCAN | YAW '+Math.round(first.yaw*180/Math.PI)+'° EST.':'SCAN | MOVE TO SUBJECT';aperture(ctx,b,caption,now)}
  ctx.restore();return count;
 }
 // Explicitly synthetic, sparse landmarks for a no-camera demonstration.
@@ -105,3 +114,4 @@ export function demoXray(pointer={x:.65,y:.5},aspect=1.6,turn=0){
  const coords=[[0,.47],[-.19,.23],[-.36,.10],[-.48,-.01],[-.55,-.12],[-.31,.01],[-.34,-.24],[-.35,-.42],[-.36,-.55],[-.10,-.03],[-.12,-.33],[-.12,-.51],[-.12,-.65],[.13,-.01],[.15,-.27],[.15,-.44],[.15,-.56],[.32,.06],[.38,-.13],[.40,-.28],[.41,-.39]];
  coords.forEach(([x,y],i)=>{hand[i]={x:px+x*hw,y:py+y*hh}});return {faces:[face],hands:[hand]};
 }
+
