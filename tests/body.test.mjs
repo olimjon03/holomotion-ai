@@ -112,3 +112,29 @@ test('a profile with overlapping ears uses depth when the face is lost',()=>{
  assert.equal(poseHead(p,rect,false).w,160)
  assert.ok(poseHead(p,rect,true).yaw< -1.4)
 })
+import {corticalMesh,torsoMesh} from '../cortex.js'
+import {facialDetails} from '../anatomy3d.js'
+for(const make of [corticalMesh,torsoMesh])test(make.name+' valid at all rotation angles',()=>{
+ const {verts,indices}=make()
+ assert.ok(verts.every(Number.isFinite))
+ assert.ok(indices.every(k=>k<verts.length/4))
+ for(let i=0;i<=360;i+=15){
+ const a=i*Math.PI/180
+ let lo=1,hi=-1
+ for(let j=0;j<verts.length;j+=4){
+ const x=verts[j]*Math.cos(a)+verts[j+2]*Math.sin(a)
+ lo=Math.min(lo,x);hi=Math.max(hi,x)
+ }
+ assert.ok(hi-lo>.45&&hi<1.1&&lo> -1.1)
+ }
+})
+test('eye section and dental arches render in profile',()=>{
+ let ellipses=0
+ const ctx=new Proxy({},{get:(_,key)=>(...args)=>{
+ if(key==='ellipse')ellipses++
+ for(const x of args)if(typeof x==='number')assert.ok(Number.isFinite(x))
+ return {addColorStop(){}}
+ }})
+ for(const section of [false,true])for(const a of [-1.45,0,1.45])facialDetails(ctx,profile(a),section)
+ assert.ok(ellipses>30)
+})

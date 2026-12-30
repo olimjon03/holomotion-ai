@@ -1,6 +1,6 @@
 import {body,faceBrain,anatomyInset} from './body.js'
 import {overlayPoint,clamp,distance} from './core.js';
-import {renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
+import {facialDetails,renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
 
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 const add=(p,u,n)=>({x:p.x+u.x*n,y:p.y+u.y*n});
@@ -104,7 +104,7 @@ export function poseHead(pose,r,mirror){
  const u={x:Math.cos(angle),y:Math.sin(angle)},v={x:-u.y,y:u.x}
  return {origin:add(center,v,-h*.46),u,v,w,h,eyeY:.34,jaw:0,yaw,pitch:0,roll:angle*180/Math.PI}
 }
-export function renderXray(ctx,{headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
+export function renderXray(ctx,{section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
  const raw=showFace&&faces[0]?skullFrame(faces[0],rect,mirror):null
  const head=(showFace&&headTrack?headTrack(raw,now):raw)||(showFace&&!demo?poseHead(pose,rect,mirror):null)
@@ -118,7 +118,7 @@ export function renderXray(ctx,{headTrack=null,organs=true,insetTitle='SIMULATIO
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
  if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands))count.faces++
  }
- if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs)faceBrain(ctx,base);count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
+ if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs){faceBrain(ctx,base);facialDetails(ctx,base,section)}count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire)
  if(organs){
  ctx.save();ctx.lineCap='round'

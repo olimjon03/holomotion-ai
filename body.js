@@ -1,3 +1,4 @@
+import {model} from './cortex.js'
 import {renderBrain} from './head.js'
 import {overlayPoint,clamp} from './core.js'
 export function spread(points,w,h,start,size){
@@ -118,7 +119,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.restore()
  }
  const hasHead=head&&p[7]&&p[8]
- if(p[7]&&p[8])bone(mid(p[7],p[8]),a,10);if(hasHead){skull(c,p[7],p[8],L,organs)}
+ if(hasHead)bone(mid(p[7],p[8]),a,10);if(hasHead){skull(c,p[7],p[8],L,organs)}
  for(let i=0;i<2;i++){
  const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
  bone(at(11),e,14);bone(e,w,7,-7);bone(e,w,6,7)
@@ -178,12 +179,11 @@ export function brain(c){
  c.restore()
 }
 export function faceBrain(c,f){
- if(atlasReady())renderBrain(c,f,atlas)
+ const surface=model('brain',f.yaw,f.pitch)
+ if(!surface){if(atlasReady())renderBrain(c,f,atlas);return}
  c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
- c.scale(f.w/100,f.h/137);c.translate(f.yaw*7,-21)
- if(!atlasReady())brain(c)
- c.scale(Math.max(.36,Math.cos(f.yaw)),1)
- sides(c,s=>vessel(c,'M12 59 Q35 60 36 84 Q37 105 21 121 L26 165 M36 87 L26 95 19 97 M34 74 L44 67',1.1,s<0))
+ c.translate(-.16*f.w*Math.sin(f.yaw),f.h*(f.eyeY-.235))
+ c.drawImage(surface,-.58*f.w,-.37*f.h,1.16*f.w,.74*f.h)
  c.restore()
 }
 function organsLayer(c,time,side){
