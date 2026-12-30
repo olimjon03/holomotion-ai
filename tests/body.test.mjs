@@ -77,3 +77,38 @@ test('two overlapping scan windows share one clip and highlight the selected fra
  assert.deepEqual(rectangles.slice(1,3),[[90,150,300,300],[210,150,300,300]])
  assert.ok(labels.includes('1')&&labels.some(t=>t.startsWith('◆ 2')))
 })
+import {headFilter,renderBrain} from '../head.js'
+import {skullFrame} from '../xray.js'
+const rect={x:0,y:0,width:800,height:800}
+const profile=(angle,mirror=false)=>skullFrame(demoXray(undefined,1,angle).faces[0],rect,mirror)
+test('both profiles retain cranial width and mirror correctly',()=>{
+ for(const angle of [-1.55,-1,0,1,1.55]){
+ const f=profile(angle)
+ assert.ok(Math.abs(f.w-profile(0).w)<.1)
+ assert.ok(Math.abs(profile(angle,true).yaw+f.yaw)<.01)
+ assert.ok(Math.abs(f.yaw-angle)<.01)
+ let draws=0
+ const ctx=new Proxy({},{get:(_,key)=>(...values)=>{
+ if(key==='drawImage')draws++
+ if(key==='transform')assert.ok(values.every(Number.isFinite))
+ }})
+ renderBrain(ctx,f,{})
+ assert.ok(draws>100)
+ }
+})
+test('short dropout, jitter, recovery and track expiration',()=>{
+ const track=headFilter(),a=profile(0)
+ track(a,0)
+ assert.equal(track(null,50),a)
+ const next=track(profile(.05),66)
+ assert.ok(next.yaw>0&&next.yaw<.05)
+ assert.equal(track(null,220),null)
+ assert.equal(track(a,300),a)
+})
+import {poseHead} from '../xray.js'
+test('a profile with overlapping ears uses depth when the face is lost',()=>{
+ const p=[]
+ p[7]={x:.5,y:.4,z:-.1};p[8]={x:.5,y:.4,z:.1};p[0]={x:.62,y:.43}
+ assert.equal(poseHead(p,rect,false).w,160)
+ assert.ok(poseHead(p,rect,true).yaw< -1.4)
+})

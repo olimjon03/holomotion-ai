@@ -15,21 +15,27 @@ export function skullFrame(face,rect,mirror=false){
  const [a,b,c,d,top,bottom,l,r,nose]=[33,133,362,263,10,152,234,454,1].map(get);
  if(![a,b,c,d,top,bottom,l,r,nose].every(valid))return null;
  let left=mid(a,b),right=mid(c,d);if(mirror)[left,right]=[right,left];
- const eyeDist=distance(left,right);if(eyeDist<3)return null;
- const u={x:(right.x-left.x)/eyeDist,y:(right.y-left.y)/eyeDist};
- let v={x:-u.y,y:u.x};if(dot(sub(bottom,top),v)<0)v={x:-v.x,y:-v.y};
- const h=dot(sub(bottom,top),v),w=Math.abs(dot(sub(r,l),u));
- if(h<8||w<8)return null;
- const eyeMid=mid(left,right);
- // Center horizontally around the eyes; nose offset gives a restrained perspective cue.
- const origin=add(eyeMid,v,dot(sub(top,eyeMid),v));
- const noseShift=clamp(dot(sub(nose,eyeMid),u)/w,-.26,.26);
+ const vertical=sub(bottom,top),height=Math.hypot(vertical.x,vertical.y)
+ if(height<8)return null
+ const eyeDist=distance(left,right)
+ const verticalRoll=Math.atan2(-vertical.x,vertical.y)
+ const eyeRoll=Math.atan2(right.y-left.y,right.x-left.x)
+ const weight=clamp((eyeDist/height-.07)*3,0,.75)
+ const roll=verticalRoll+weight*Math.atan2(Math.sin(eyeRoll-verticalRoll),Math.cos(eyeRoll-verticalRoll))
+ const u={x:Math.cos(roll),y:Math.sin(roll)},v={x:-u.y,y:u.x}
+ const h=dot(vertical,v),span=Math.abs(dot(sub(r,l),u))
+ if(h<8)return null
+ const depth=((face[454].z||0)-(face[234].z||0))*rect.width*(mirror?-1:1)
+ const w=clamp(Math.hypot(span,depth),h*.63,h*1.02)
+ const eyeMid=mid(left,right)
+ const noseShift=clamp(dot(sub(nose,eyeMid),u)/w,-.26,.26)
+ const yaw=clamp(Math.abs(depth)>w*.025?Math.atan2(depth,span):noseShift*3.4,-1.56,1.56)
+ const origin=add(add(eyeMid,v,dot(sub(top,eyeMid),v)),u,-.245*w*Math.sin(yaw))
  const eyeY=dot(sub(eyeMid,origin),v)/h;
  const mouthA=get(13),mouthB=get(14);
  const jaw=valid(mouthA)&&valid(mouthB)?clamp(distance(mouthA,mouthB)/h*4,0,.22):0;
  const z=i=>Number.isFinite(face?.[i]?.z)?face[i].z:null;
- const lz=z(234),rz=z(454),tz=z(10),bz=z(152);
- const yaw=clamp(noseShift*3.4+(lz!==null&&rz!==null?(mirror?-1:1)*(lz-rz)*rect.width/w*.55:0),-.93,.93);
+ const tz=z(10),bz=z(152);
  const pitch=clamp(tz!==null&&bz!==null?(tz-bz)*rect.width/h*.56:0,-.58,.58);
  return {origin,u,v,w,h,eyeY,eyeSpan:eyeDist/w,noseShift,jaw,yaw,pitch,roll:Math.atan2(u.y,u.x)*180/Math.PI};
 }
@@ -84,8 +90,24 @@ function aperture(ctx,b,caption,now){
  const g=ctx.createLinearGradient(0,sy-12,0,sy+12);g.addColorStop(0,'#a8b2ff00');g.addColorStop(.5,'#b8b7ff18');g.addColorStop(1,'#a8b2ff00');ctx.fillStyle=g;ctx.fillRect(b.x,sy-12,b.w,24);
  ctx.strokeStyle='#e8e0ff80';ctx.beginPath();ctx.moveTo(b.x,sy);ctx.lineTo(b.x+b.w,sy);ctx.stroke();ctx.restore();
 }
-export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
+// When the face detector loses the far eye, estimate profile from pose ears and nose.
+export function poseHead(pose,r,mirror){
+ if(![0,7,8].every(i=>pose[i]&&!(pose[i].visibility<.35)))return null
+ const [nose,a,b]=[0,7,8].map(i=>overlayPoint(pose[i],r,mirror))
+ if(!nose||!a||!b)return null
+ const center=mid(a,b)
+ const w=Math.hypot(distance(a,b),((pose[7].z||0)-(pose[8].z||0))*r.width)
+ if(w<12||w>r.height)return null
+ const h=w*1.23
+ const yaw=Math.asin(clamp((nose.x-center.x)/(.57*w),-.999,.999))
+ const angle=Math.atan2((a.y-b.y)*Math.sign(a.x-b.x),Math.max(.45*w,Math.abs(a.x-b.x)))
+ const u={x:Math.cos(angle),y:Math.sin(angle)},v={x:-u.y,y:u.x}
+ return {origin:add(center,v,-h*.46),u,v,w,h,eyeY:.34,jaw:0,yaw,pitch:0,roll:angle*180/Math.PI}
+}
+export function renderXray(ctx,{headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
+ const raw=showFace&&faces[0]?skullFrame(faces[0],rect,mirror):null
+ const head=(showFace&&headTrack?headTrack(raw,now):raw)||(showFace&&!demo?poseHead(pose,rect,mirror):null)
  const boxes=(Array.isArray(scan)?scan:scan?[scan]:[]).map(v=>scanBounds(rect,v)).filter(Boolean)
  const b=boxes[selected]||boxes[0];
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
@@ -94,9 +116,9 @@ export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],face
  ctx.globalAlpha=clamp(opacity,.15,1);
  if([11,12].every(i=>pose[i]&&!(pose[i].visibility<.45))){
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
- if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!faces.length,showHands))count.faces++
+ if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands))count.faces++
  }
- if(showFace)for(const f of faces){const base=skullFrame(f,rect,mirror);if(!base)continue;first??=base;renderSkullVolume(ctx,base,{wire});if(organs)faceBrain(ctx,base);count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
+ if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs)faceBrain(ctx,base);count.faces++;if(showFrame&&!b){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire)
  if(organs){
  ctx.save();ctx.lineCap='round'
@@ -127,7 +149,7 @@ export function renderXray(ctx,{organs=true,insetTitle='SIMULATION',pose=[],face
 // Explicitly synthetic, sparse landmarks for a no-camera demonstration.
 export function demoXray(pointer={x:.65,y:.5},aspect=1.6,turn=0){
  const a=clamp(aspect,.55,3),face=[],headX=.40,headY=.49,sx=.30/a,sy=.32;
- const set=(i,x,y)=>face[i]={x:headX+(x*Math.cos(turn)+(i===1?.32:0)*Math.sin(turn))*sx,y:headY+y*sy,z:-x*Math.sin(turn)*sx};
+ const set=(i,x,y)=>face[i]={x:headX+(x*Math.cos(turn)+(i===1?.32:0)*Math.sin(turn))*sx,y:headY+y*sy,z:x*Math.sin(turn)*sx};
  [[33,-.38,-.19],[133,-.12,-.19],[362,.12,-.19],[263,.38,-.19],[10,0,-.53],[152,0,.53],[234,-.5,.02],[454,.5,.02],[1,0,.06],[13,0,.27],[14,0,.29]].forEach(p=>set(...p));
  const px=clamp(pointer.x,.63,.83),py=clamp(pointer.y,.30,.65),hand=[],hw=.35/a,hh=.37;
  const coords=[[0,.47],[-.19,.23],[-.36,.10],[-.48,-.01],[-.55,-.12],[-.31,.01],[-.34,-.24],[-.35,-.42],[-.36,-.55],[-.10,-.03],[-.12,-.33],[-.12,-.51],[-.12,-.65],[.13,-.01],[.15,-.27],[.15,-.44],[.15,-.56],[.32,.06],[.38,-.13],[.40,-.28],[.41,-.39]];

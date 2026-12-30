@@ -1,3 +1,4 @@
+import {renderBrain} from './head.js'
 import {overlayPoint,clamp} from './core.js'
 export function spread(points,w,h,start,size){
  const [a,b]=points
@@ -177,9 +178,11 @@ export function brain(c){
  c.restore()
 }
 export function faceBrain(c,f){
+ if(atlasReady())renderBrain(c,f,atlas)
  c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
  c.scale(f.w/100,f.h/137);c.translate(f.yaw*7,-21)
- brain(c)
+ if(!atlasReady())brain(c)
+ c.scale(Math.max(.36,Math.cos(f.yaw)),1)
  sides(c,s=>vessel(c,'M12 59 Q35 60 36 84 Q37 105 21 121 L26 165 M36 87 L26 95 19 97 M34 74 L44 67',1.1,s<0))
  c.restore()
 }

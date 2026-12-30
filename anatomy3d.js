@@ -34,7 +34,7 @@ function socket(mesh,side){
 export function buildSkullMesh(){
  const m=[];
  // Cranial vault and temporal walls; open the lower forward area for orbital geometry.
- ellipsoid(m,[0,.215,-.045],[.50,.40,.355],{cut:(t,a)=>t>.59&&Math.sin(a)>.32},14,32);
+ ellipsoid(m,[0,.209,-.176],[.50,.425,.57],{cut:(t,a)=>t>.59&&Math.sin(a)>.32},14,32);
  for(const s of [-1,1]){
   socket(m,s);
   // Zygomatic arch, temporal process and cheek ridge.
@@ -65,7 +65,7 @@ export function projectAnatomy(p,f,jaw=false){
  const v=[p[0],(p[1]-.38)*1.14,p[2]];
  if(jaw){const a=(f.jaw||0)*.88,y=v[1]-.22,z=v[2]+.05;v[1]=.22+y*Math.cos(a)+z*Math.sin(a);v[2]=-.05-y*Math.sin(a)+z*Math.cos(a)}
  const q=rotatePoint(v,f.yaw||0,f.pitch||0),perspective=3.6/(3.6-q[2]);
- const w=f.w/Math.max(.70,Math.cos(f.yaw||0)),x=q[0]*perspective*w;
+ const w=f.w,x=q[0]*perspective*w;
  const y=(q[1]*perspective/1.14+f.eyeY+.005)*f.h;
  return {x:f.origin.x+f.u.x*x+f.v.x*y,y:f.origin.y+f.u.y*x+f.v.y*y,z:q[2]};
 }
@@ -86,7 +86,11 @@ function drawFaces(ctx,faces,{wire=true,low=false}={}){
  }
 }
 export function renderSkullVolume(ctx,f,{wire=true}={}){
- const faces=skullMesh.map(m=>{const q=m.p.map(p=>projectAnatomy(p,f,m.jaw));return {q,depth:depth(q),material:m.material}});
+ const cache=new Map()
+ const faces=skullMesh.map(m=>{const q=m.p.map(p=>{
+  if(!cache.has(p))cache.set(p,projectAnatomy(p,f,m.jaw))
+  return cache.get(p)
+ });return {q,depth:depth(q),material:m.material}});
  drawFaces(ctx,faces,{wire});
 }
 export function buildBoneMesh(a,b,r){
@@ -100,3 +104,4 @@ export function renderBoneVolumes(ctx,bones,wire=true){
  const faces=bones.flatMap(({a,b,r})=>buildBoneMesh(a,b,r).map(m=>{const q=m.p.map(p=>({x:p[0],y:p[1],z:p[2]/100}));return {q,depth:depth(q),material:'rim'}}));
  drawFaces(ctx,faces,{wire,low:true});
 }
+
