@@ -18,8 +18,8 @@ function showModel(){
  const diameter=size*.712
  const y=H*.545-size*.455*.246*Math.cos(b)
  ctx.drawImage(brain,(W-diameter)/2,y-diameter/2,diameter,diameter)
- ctx.save();ctx.globalAlpha=params.boneOpacity
- ctx.drawImage(surface,(W-size)/2,(H-size)/2+H*.045,size,size)
+ ctx.save();const shell=anatomyModel(params.eyes?"skullLayer":"emptySkullLayer",a,b,params.boneOpacity)
+ if(shell)ctx.drawImage(shell,(W-size)/2,(H-size)/2+H*.045,size,size)
  ctx.restore()
  }
  }

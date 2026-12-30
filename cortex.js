@@ -41,6 +41,7 @@ void main(){
 const fs=`
 precision highp float;
 uniform sampler2D atlas;
+uniform float opacity;
 uniform vec4 bounds[4];
 varying vec3 p;
 varying vec3 q;
@@ -99,7 +100,13 @@ void main(){
  if(id>.5&&id<1.5)color*=.83+.12*sin(p.y*175.);
  float light=.61+.47*max(0.,dot(n,normalize(vec3(-.47,.65,.73))));
  float spec=pow(max(0.,dot(n,normalize(vec3(-.22,.32,.93)))),22.);
- gl_FragColor=vec4(color*light+vec3(.095*spec),1.);
+ float alpha=1.;
+ if(id>13.5){
+ float face=smoothstep(.23,.46,p.z)*(1.-smoothstep(.09,.23,p.y));
+ alpha=mix(opacity,1.,max(face,1.-smoothstep(-.29,-.12,p.y)));
+ if(id>14.5)alpha=1.;
+ }
+ gl_FragColor=vec4((color*light+vec3(.095*spec))*alpha,alpha);
 }`
 function renderer(image,boxes,mesh){
  const canvas=document.createElement('canvas')
@@ -126,14 +133,14 @@ function renderer(image,boxes,mesh){
  for(const t of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,t,gl.CLAMP_TO_EDGE)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
  gl.uniform4fv(gl.getUniformLocation(program,'bounds[0]'),boxes.flat())
- const angle=gl.getUniformLocation(program,'angle')
+ const angle=gl.getUniformLocation(program,'angle'),opacityLoc=gl.getUniformLocation(program,'opacity')
  gl.enable(gl.DEPTH_TEST)
  let last=''
- return (yaw,pitch)=>{
- const key=yaw.toFixed(3)+','+pitch.toFixed(3)
+ return (yaw,pitch,opacity=1)=>{
+ const key=yaw.toFixed(3)+','+pitch.toFixed(3)+','+opacity
  if(key!==last){
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
- gl.uniform2f(angle,yaw,pitch)
+ gl.uniform2f(angle,yaw,pitch);gl.uniform1f(opacityLoc,opacity)
  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
  last=key
  }
@@ -185,7 +192,7 @@ export function torsoMesh(){
 }
 const boxes=[[.045,.025,.405,.43],[.49,.037,.49,.42],[.033,.52,.43,.453],[.535,.49,.426,.49]]
 const views={}
-export function model(kind,yaw,pitch){
+export function model(kind,yaw,pitch,opacity=1){
  if(typeof Image==='undefined')return null
  if(!views[kind]){
  const img=new Image()
@@ -195,11 +202,11 @@ export function model(kind,yaw,pitch){
  const v=views[kind]
  if(!v.img.naturalWidth)return null
  if(!v.draw){
- const mesh=kind==='brain'?corticalMesh():kind==='torso'?torsoMesh():skullSurface(kind==='skull')
+ const mesh=kind==='brain'?corticalMesh():kind==='torso'?torsoMesh():skullSurface(kind.startsWith('skull'))
  try{v.draw=renderer(v.img,boxes,mesh)}catch(e){console.warn(e)}
  if(!v.draw)v.draw=software(mesh,kind)
  }
- return v.draw(yaw,pitch)
+ return v.draw(yaw,pitch,opacity)
 }
 // A depth buffer keeps the rear organs occluded on devices without WebGL.
 function software({verts,indices},kind){
@@ -209,8 +216,8 @@ function software({verts,indices},kind){
  const points=new Float32Array(verts.length)
  const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643,0xe9dbbf,0xfff7de,0x201923,0xeaecee]
  let last=''
- return (a,b)=>{
- const key=a.toFixed(2)+','+b.toFixed(2)
+ return (a,b,opacity=1)=>{
+ const key=a.toFixed(2)+','+b.toFixed(2)+','+opacity
  if(last===key)return canvas
  last=key
  depth.fill(-10);pic.data.fill(0)
@@ -239,7 +246,7 @@ function software({verts,indices},kind){
  if(depth[index]>=d)continue
  depth[index]=d
  for(let c=0;c<3;c++)pic.data[index*4+c]=((rgb>>(16-8*c))&255)*light
- pic.data[index*4+3]=255
+ pic.data[index*4+3]=verts[j+3]===14&&verts[j+1]>-.22&&(verts[j+2]<.35||verts[j+1]>.15)?255*opacity:255
  }
  }
  ctx.putImageData(pic,0,0);return canvas

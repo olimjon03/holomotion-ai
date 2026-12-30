@@ -48,11 +48,11 @@ export function buildSkullMesh(){
  // Nasal bridge and the two sides of the nasal aperture.
  tube(m,[[0,.29,.24],[0,.35,.30],[0,.44,.37],[0,.47,.38]],[.047,.052,.049,.025],{material:'rim'},12);
  for(const s of [-1,1])tube(m,[[s*.018,.43,.34],[s*.055,.48,.33],[s*.077,.55,.285],[s*.025,.585,.29]],[.023,.021,.026,.023],{material:'rim'},10);
- ellipsoid(m,[0,.685,.225],[.235,.075,.14],{},8,22);
+ ellipsoid(m,[0,.655,.203],[.235,.058,.13],{},8,22);
  // Two separate, curved dental arches.
  for(let row=0;row<2;row++)for(let i=0;i<12;i++){
-  const a=(i/11-.5)*Math.PI*.98,x=Math.sin(a)*.225,z=.13+.16*Math.cos(a);
-  ellipsoid(m,[x,.731+row*.084,z],[.025,.045,.04],{jaw:row===1,material:'tooth'},5,9);
+  const a=(i/11-.5)*Math.PI*.98,x=Math.sin(a)*.225,z=.148+.175*Math.cos(a);
+  ellipsoid(m,[x,.731+row*.084,z],[.032,.044,.039],{jaw:row===1,material:'tooth'},5,9);
  }
  return m;
 }
@@ -172,6 +172,7 @@ export function facialDetails(c,f,section=false){
 // Local coordinates use the eye line as the rotation centre.
 export function skullSurface(eyes=true){
  const parts=skullMesh.slice()
+ ellipsoid(parts,[0,.921,.22],[.121,.068,.075],{},10,24)
  for(const s of [-1,1]){
   ellipsoid(parts,[s*.245,.365,.082],[.169,.128,.074],{material:'socket'},14,28)
   if(eyes)ellipsoid(parts,[s*.245,.365,.198],[.115,.103,.114],{material:'eye'},26,40)
