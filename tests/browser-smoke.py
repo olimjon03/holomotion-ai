@@ -8,11 +8,11 @@ with sync_playwright() as p:
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.goto("http://127.0.0.1:8788",wait_until="networkidle")
     page.wait_for_timeout(500)
-    assert page.locator("h1").inner_text()=="Holo Forge."
-    assert page.locator("#modes button").count()==6
+    assert page.locator("h1").inner_text()=="Live Trace."
+    assert page.locator("#modes button").count()==7
     assert page.locator("#points").inner_text()=="0"
     page.screenshot(path="docs/desktop.png")
-    for mode in ["particles","draw","strings","circuits","portal","forge"]:
+    for mode in ["trace","particles","draw","strings","circuits","portal","forge"]:
         page.locator(f'[data-mode="{mode}"]').click()
         page.wait_for_timeout(100)
         assert page.locator(f'[data-mode="{mode}"]').get_attribute("aria-pressed")=="true"

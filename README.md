@@ -20,12 +20,13 @@
 
 HoloMotion AI turns hand movement into interactive virtual scenes. It is an independent portfolio project exploring local computer vision, screen-based augmented interaction, procedural 3D graphics, and accessible controls. It is not a spatially calibrated AR headset, gesture-language translator, or physical instrument.
 
-The web application opens in a **pointer/touch demo**, so the scene can be explored without a camera or account. Live camera tracking is an experimental opt-in mode: the application loads MediaPipe Hand Landmarker, requests permission and analyses frames locally. The model dependencies are fetched from external CDNs when the camera mode is selected; no video frame is sent to a backend by this code.
+The web application opens in **Live Trace**, with the camera off by default, so the scene can be explored without a camera or account. Live camera tracking is an experimental opt-in mode: the camera becomes the main viewport; effects and hand/face outlines are rendered directly over the video without stretching it. MediaPipe Hand Landmarker and optional Face Landmarker run locally after permission is granted. A front-camera mirror and rear-camera mapping share the same fit transform. The camera preview remains available if model loading fails. The model dependencies are fetched from external CDNs when the camera mode is selected; no video frame is sent to a backend by this code.
 
 ### Interaction studio
 
 | Experiment | Interaction | Initial implementation |
 | :-- | :-- | :-- |
+| Live Trace | View live hand and optional face landmarks | Shared aspect-preserving camera/overlay transform; no identification |
 | Holo Forge | Rotate and scale a virtual 3D form | Procedural projected wireframe |
 | Particle Lab | Attract or repel particles | Up to 1,200 simulated particles |
 | Air Canvas | Draw with press/pinch and release | Persistent coloured 2D strokes |
@@ -39,6 +40,12 @@ The web application opens in a **pointer/touch demo**, so the scene can be explo
 flowchart LR
     P[Pointer / touch / keyboard] --> N[Normalized interaction]
     C[Optional device camera] --> M[MediaPipe Hand Landmarker]
+    C --> F[Optional Face Landmarker]
+    C --> V[Aspect-preserving video layer]
+    F --> O[Landmark overlay]
+    L --> O
+    V --> A
+    O --> A
     M --> L[Up to 21 landmarks per hand]
     L --> G[Pinch and position]
     G --> N
@@ -92,10 +99,10 @@ Open http://localhost:8080. Select a scene, then use mouse/touch or keyboard (ar
 
 ### Verification and boundaries
 
-- Unit checks: normalized input, landmark validity and mirrored pinch, string crossings, circuit positioning and six fixed modes.
+- Unit checks: normalized input, landmark validity and mirrored pinch, string crossings, circuit positioning and seven modes, aspect-preserving camera mapping and overlay indices.
 - JavaScript syntax checks passed.
 - Browser smoke test source covers mode switching, draw, circuit manipulation, three languages and mobile overflow. The local Chromium binary was missing; the browser test has **not** been executed successfully.
-- Live physical camera and actual hand-landmark accuracy have not been tested. Camera mode can fail if model network access or permission is unavailable; pointer demo remains available.
+- Live physical camera, CDN model loading and actual hand/face landmark accuracy have not been tested. Camera mode can fail if model network access or permission is unavailable; pointer demo remains available.
 - No trainable sign-language classifier, depth reconstruction, real instrument recording or electrical solver is included.
 - Visual concept above is aspirational. The actual MVP uses projected canvas graphics, not the photorealistic rendering in the concept.
 
@@ -105,12 +112,13 @@ Open http://localhost:8080. Select a scene, then use mouse/touch or keyboard (ar
 
 HoloMotion AI는 손의 움직임을 인터랙티브 가상 장면으로 변환하는 독립 포트폴리오 프로젝트입니다. 로컬 컴퓨터 비전, 화면 기반 증강 인터랙션, 절차적 3D 그래픽, 접근 가능한 입력을 탐구합니다. 실제 공간이 보정된 AR 헤드셋이나 수어 번역기, 물리 악기는 아닙니다.
 
-기본 모드는 **마우스·터치 데모**이며 카메라나 계정 없이 사용할 수 있습니다. 카메라 기능은 실험적이며 사용자가 명시적으로 켜야 합니다. MediaPipe Hand Landmarker를 로드하고 브라우저 권한을 얻은 뒤 프레임을 기기에서 처리합니다. 모델 및 라이브러리는 외부 CDN에서 다운로드되지만 이 코드가 카메라 프레임을 백엔드로 전송하지는 않습니다.
+기본 화면은 **Live Trace**이며 카메라는 기본적으로 꺼져 있습니다. 카메라를 켜면 실시간 영상 위에 손 골격과 선택적 얼굴 윤곽, 인터랙티브 효과를 표시합니다. 영상 비율을 유지하고 전면 카메라 반전과 후면 카메라 좌표를 일치시킵니다. MediaPipe 손 및 얼굴 모델로 기기에서 처리하며 모델 로드에 실패해도 카메라 미리보기를 유지합니다. 모델 및 라이브러리는 외부 CDN에서 다운로드되지만 이 코드가 카메라 프레임을 백엔드로 전송하지는 않습니다.
 
 ### 주요 기능
 
 | 실험 | 조작 방식 | 초기 구현 |
 | :-- | :-- | :-- |
+| Live Trace | 실시간 손·얼굴 랜드마크 보기 | 비율 유지 카메라·오버레이 좌표 변환, 신원 인식 없음 |
 | Holo Forge | 가상 3D 형태 회전·크기 조절 | 절차적 와이어프레임 투영 |
 | Particle Lab | 입자 끌어당기기·밀어내기 | 최대 1,200개 시뮬레이션 입자 |
 | Air Canvas | 누르거나 집어서 그리기 | 색상과 굵기를 선택하는 2D 드로잉 |
@@ -124,6 +132,12 @@ HoloMotion AI는 손의 움직임을 인터랙티브 가상 장면으로 변환�
 flowchart LR
     P[마우스 / 터치 / 키보드] --> N[정규화 입력]
     C[선택적 카메라] --> M[MediaPipe 손 추적]
+    C --> F[선택적 얼굴 랜드마크]
+    C --> V[비율 유지 영상]
+    F --> O[랜드마크 오버레이]
+    L --> O
+    V --> A
+    O --> A
     M --> L[손당 최대 21개 랜드마크]
     L --> G[집기 및 위치]
     G --> N
@@ -178,4 +192,4 @@ http://localhost:8080 을 열고 실험을 선택합니다. 마우스, 터치 �
 
 ---
 
-HoloMotion AI · v0.1 · Independent portfolio prototype
+HoloMotion AI · v0.2 · Independent portfolio prototype

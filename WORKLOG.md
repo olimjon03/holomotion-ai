@@ -11,3 +11,8 @@ Vercel preview creation unexpectedly returned production target for new project;
 ## 2026-12-30 KST — Vercel production authorized
 
 User explicitly requested separate GitHub repository, Vercel connection and link in GitHub. Unpaused the existing HoloMotion AI Vercel project and deployed the current app source (deployment dpl_9Q3ZGM3HiS59W5YeJPhb5RjytPKM, READY). Vercel authenticated fetch of https://holomotion-ai-five.vercel.app/ returned HTTP 200 and HoloMotion AI HTML. Anonymous access and physical camera/browser interaction have not been verified. README live demo link added locally. GitHub repository creation remains blocked: repository lookup returned 404, connector has no repository-creation operation, CLI is unauthenticated and browser control was unavailable. No Git integration or GitHub About link claimed.
+
+## 2026-12-30 KST — v0.2 Live Studio
+GitHub main was published and the existing Vercel project was connected with the user's authorization; the production demo URL is unchanged. Redesigned the studio around a single live viewport: original orbital mark, violet/mint palette, bottom effect selector, seven modes including Live Trace. Camera frames and hand/optional face landmark overlays share an aspect-preserving transform; only front-camera input is mirrored. Models load after camera permission; model failure does not disable live preview. No face identity recognition, distance claims, private footage or recording.
+
+Seven Node tests and JS syntax checks passed. Local Chromium executable is missing; physical camera and CDN inference remain untested.
