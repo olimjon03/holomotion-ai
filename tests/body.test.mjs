@@ -287,3 +287,27 @@ test('camera torso keeps the same image through turns without flashing a mesh du
   else globalThis.Image=original
  }
 })
+
+test('torso retains calibrated height when hips leave view and shoulders turn',()=>{
+ const filter=poseFilter()
+ let front,side
+ for(let i=0;i<90;i++){
+  const p=sample(1)
+  if(i<40){
+   p[23].y=p[24].y=.575
+  }else{
+   delete p[23];delete p[24]
+   const angle=.8*Math.min(1,(i-40)/20)
+   for(const j of [11,12]){
+    const offset=p[j].x-.5
+    p[j].x=.5+offset*Math.cos(angle)
+    p[j].z=offset*Math.sin(angle)
+   }
+  }
+  const result=filter(p,50*i).fit
+  if(i===39)front=result
+  if(i>=40)assert.ok(Math.abs(result.length/front.length-1)<.09)
+  side=result
+ }
+ assert.ok(side.width<front.width*.75)
+})

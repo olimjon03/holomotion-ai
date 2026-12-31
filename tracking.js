@@ -37,7 +37,9 @@ export function poseFilter(){
  const hips=[23,24].every(i=>filtered[i]?.visibility>=.45&&filtered[i].y<1.04)
  hipWeight=mix(hipWeight,hips?1:0,1-Math.exp(-dt/220))
  filtered.hipWeight=hipWeight
- const measured=torsoFit(filtered.map(p=>p&&p.visibility>=.45?{x:p.x*aspect*1000,y:p.y*1000}:null),hipWeight)
+ const points=filtered.map(p=>p&&p.visibility>=.45?{x:p.x*aspect*1000,y:p.y*1000}:null)
+ if(!hips)points[23]=points[24]=null
+ const measured=torsoFit(points,hipWeight)
  if(measured){
  // Estimate torso rotation independently from translation. Detector depth
  // is noisier than screen coordinates, especially on a frontal pose.
@@ -54,17 +56,32 @@ export function poseFilter(){
  const dyaw=measured.yaw-prev.yaw
  const gain=1-Math.exp(-dt/225-2.5*Math.max(0,Math.abs(dyaw)-.14))
  measured.yaw=prev.yaw+Math.sign(dyaw)*Math.max(0,Math.abs(dyaw)-.038)*gain
+ // When turning, screen-space shoulder width shrinks but spine length does not.
+ // Calibrate height using visible hips and retain that ratio through occlusion.
  const follow=motion<.009?0:1-Math.exp(-Math.min(dt,100)/140-20*Math.max(0,motion-.018))
  measured.x=mix(prev.x,measured.x,follow)
  measured.y=mix(prev.y,measured.y,follow)
  const zoom=Math.min(1,ease+Math.abs(measured.width/prev.width-1)*2)
  if(Math.abs(measured.width-prev.width)<prev.width*.014)measured.width=prev.width
  measured.width=mix(prev.width,measured.width,zoom)
+ const span3d=measured.width/Math.cos(measured.yaw)
+ const ratio=prev.ratio??prev.length/prev.width
+ const estimate=span3d*ratio
+ if(hips){
+  const pelvis=Math.hypot((points[23].x+points[24].x)/2-measured.x,(points[23].y+points[24].y)/2-measured.y)
+  const bounded=Math.max(.9*span3d,Math.min(2*span3d,pelvis))
+  measured.length=mix(estimate,bounded,hipWeight)
+  measured.ratio=mix(ratio,bounded/span3d,hipWeight*(1-Math.exp(-dt/350)))
+ }else{
+  measured.ratio=ratio
+  measured.length=estimate
+ }
  if(Math.abs(measured.length-prev.length)<prev.length*.014)measured.length=prev.length
  measured.length=mix(prev.length,measured.length,zoom)
  const roll=Math.atan2(Math.sin(measured.angle-prev.angle),Math.cos(measured.angle-prev.angle))
  measured.angle=prev.angle+(Math.abs(roll)<.018?0:roll*ease)
  }
+ if(!prev)measured.ratio=measured.length*Math.cos(measured.yaw)/measured.width
  filtered.fit=measured
  }
  last=filtered
