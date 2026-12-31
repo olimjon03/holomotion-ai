@@ -103,26 +103,13 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.save();c.lineJoin=c.lineCap='round'
  c.save();c.translate(a.x,a.y);c.rotate(fit.angle)
  c.scale(fit.width/220*fitScale,k*fitScale)
- const depth=((pose[12].z||0)-(pose[11].z||0))*r.width*(m?-1:1)
- const yaw=pose.fit?pose.fit.yaw*(m?-1:1):clamp(Math.atan2(depth,fit.width),-.95,.95)
- const plate=!organs&&!wire&&torsoPlate?.naturalWidth
- const blend=plate?clamp((Math.abs(yaw)-.35)/.28,0,1):1
- const sideWeight=blend*blend*(3-2*blend)
- const cage=!organs&&!wire&&sideWeight>0&&model('skeleton',yaw,0)
- if(plate&&(!cage||sideWeight<1)){
-  // Source shoulders (34,64) and (266,64), hips at y=398 in 300×450 units.
-  c.save()
+ // The measured shoulder span already includes foreshortening.
+ // Keep the same artwork through turns, including while the image loads.
+ if(organs||wire)thorax(c,organs,time,pose[0]&&m?-1:1,partial)
+ else if(torsoPlate?.complete&&torsoPlate.naturalWidth){
   c.imageSmoothingQuality='high'
-  if(cage)c.globalAlpha*=1-sideWeight
   c.drawImage(torsoPlate,-150*220/232,-64*300/334,300*220/232,450*300/334)
-  c.restore()
  }
- if(cage){
-  c.globalAlpha*=sideWeight
-  c.imageSmoothingQuality='high'
-  const width=200/(.455*Math.cos(yaw)),height=200/.455
-  c.drawImage(cage,-width/2,130-height/2,width,height)
- }else if(!plate)thorax(c,organs,time,pose[0]&&m?-1:1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
  if(!u||!v||dist(u,v)<.5)return

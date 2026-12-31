@@ -261,3 +261,29 @@ test('valid slow camera frames retain the last stable torso transform',()=>{
   for(const key of ['x','y','width','length','angle'])assert.ok(Math.abs(next[key]-first[key])<1e-8)
  }
 })
+
+test('camera torso keeps the same image through turns without flashing a mesh during load',async()=>{
+ const original=globalThis.Image
+ let plate
+ try{
+  globalThis.Image=class {set src(url){if(url.endsWith('/torso.webp'))plate=this}}
+  const {body}=await import('../body.js?plate-test')
+  const drawn=[]
+  const ctx=new Proxy({drawImage:img=>drawn.push(img)}, {get:(o,k)=>o[k]??(()=>{})})
+  const p=sample(1)
+  for(const i of Object.keys(p))if(!['11','12'].includes(i))delete p[i]
+  const draw=()=>body(ctx,p,rect,false,false,[],false,0,false,false)
+  draw()
+  assert.equal(drawn.length,0)
+  Object.assign(plate,{complete:true,naturalWidth:1024})
+  for(const z of [-.6,-.13,0,.13,.6]){
+   p[12].z=z
+   draw()
+  }
+  assert.equal(drawn.length,5)
+  assert.ok(drawn.every(img=>img===plate))
+ }finally{
+  if(original===undefined)delete globalThis.Image
+  else globalThis.Image=original
+ }
+})
