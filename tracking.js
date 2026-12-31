@@ -1,0 +1,63 @@
+const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
+const mix=(a,b,t)=>a+(b-a)*t
+// Thresholds are fractions of shoulder span, not fixed screen pixels.
+export function poseFilter(){
+ let last=[],time=-Infinity,seen=-Infinity,hipWeight=0
+ const good=[]
+ return (raw,now,aspect=1)=>{
+ const dt=Math.max(1,now-time)
+ time=now
+ if(now-seen>180){last=[];good.length=0;hipWeight=0}
+ if(![11,12].every(i=>valid(raw[i])&&(raw[i].visibility??1)>.32))return last
+ seen=now
+ const span=Math.max(.06,Math.hypot((raw[11].x-raw[12].x)*aspect,raw[11].y-raw[12].y))
+ const filtered=raw.map((v,i)=>{
+ const old=last[i],core=[11,12,23,24].includes(i)
+ const confident=valid(v)&&(v.visibility??1)>=(old&&old.visibility>=.45?.34:.5)
+ if(!confident&&core&&old&&now-good[i]<145)return old
+ if(!confident)return v&&{...v,visibility:0}
+ good[i]=now
+ const next={...v,visibility:Math.max(.5,v.visibility??1)}
+ if(!old||old.visibility<.45)return next
+ const delta=Math.hypot((v.x-old.x)*aspect,v.y-old.y)/span
+ const tau=core?145:72
+ const alpha=delta<.005&&core?0:1-Math.exp(-dt/tau-11*Math.max(0,delta-.012))
+ next.x=mix(old.x,v.x,alpha);next.y=mix(old.y,v.y,alpha)
+ return next
+ })
+ if(![11,12].every(i=>filtered[i]?.visibility>=.45))return last
+ const hips=[23,24].every(i=>filtered[i]?.visibility>=.45&&filtered[i].y<1.04)
+ hipWeight=mix(hipWeight,hips?1:0,1-Math.exp(-dt/220))
+ filtered.hipWeight=hipWeight
+ const measured=torsoFit(filtered.map(p=>p&&p.visibility>=.45?{x:p.x*aspect*1000,y:p.y*1000}:null),hipWeight)
+ if(measured){
+ const prev=last.fit
+ if(prev&&dt<180){
+ const motion=Math.hypot(measured.x-prev.x,measured.y-prev.y)/measured.width
+ const ease=1-Math.exp(-dt/165-6*motion)
+ const zoom=Math.min(1,ease+Math.abs(measured.width/prev.width-1)*2)
+ measured.width=mix(prev.width,measured.width,zoom)
+ measured.length=mix(prev.length,measured.length,zoom)
+ measured.angle=prev.angle+Math.atan2(Math.sin(measured.angle-prev.angle),Math.cos(measured.angle-prev.angle))*ease
+ }
+ filtered.fit=measured
+ }
+ last=filtered
+ return last
+ }
+}
+export function torsoFit(p,weight=1){
+ const [l,r]=[p[11],p[12]]
+ if(!l||!r)return null
+ const dx=r.x-l.x,dy=r.y-l.y,width=Math.hypot(dx,dy)
+ if(width<10)return null
+ const x=(l.x+r.x)/2,y=(l.y+r.y)/2
+ const sign=dx<0?-1:1
+ const partial=!p[23]||!p[24]
+ const estimate=width*1.25
+ const tx=-dy*sign*1.25,ty=dx*sign*1.25
+ const vx=partial?tx:mix(tx,(p[23].x+p[24].x)/2-x,weight)
+ const vy=partial?ty:mix(ty,(p[23].y+p[24].y)/2-y,weight)
+ const length=Math.max(.72*estimate,Math.min(estimate*1.65,Math.hypot(vx,vy)))
+ return {x,y,width,length,angle:Math.atan2(-vx,vy),partial}
+}

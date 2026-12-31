@@ -1,3 +1,4 @@
+import {model as anatomyModel} from './cortex.js'
 import {body,faceBrain,anatomyInset} from './body.js'
 import {overlayPoint,clamp,distance} from './core.js';
 import {facialDetails,renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
@@ -104,7 +105,42 @@ export function poseHead(pose,r,mirror){
  const u={x:Math.cos(angle),y:Math.sin(angle)},v={x:-u.y,y:u.x}
  return {origin:add(center,v,-h*.46),u,v,w,h,eyeY:.34,jaw:0,yaw,pitch:0,roll:angle*180/Math.PI}
 }
-export function renderXray(ctx,{section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
+export function eyeContours(face,r,mirror){
+ return [[33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7],
+ [362,398,384,385,386,387,388,466,263,249,390,373,374,380,381,382]]
+ .map(ids=>ids.map(i=>overlayPoint(face?.[i],r,mirror))).filter(loop=>loop.every(valid))
+}
+function liveSkull(c,f,face,r,mirror,organs,wire,section,demo){
+ const eyes=demo||section?[]:eyeContours(face,r,mirror)
+ c.save()
+ if(eyes.length){
+ c.beginPath();c.rect(r.x,r.y,r.width,r.height)
+ for(const loop of eyes){
+ const center=mid(loop[0],loop[8])
+ loop.forEach((p,i)=>c[i?'lineTo':'moveTo'](center.x+(p.x-center.x)*1.12,center.y+(p.y-center.y)*1.32))
+ c.closePath()
+ }
+ c.clip('evenodd')
+ }
+ const surface=!wire&&anatomyModel(eyes.length||section?'emptySkull':'skull',f.yaw,f.pitch)
+ if(surface){
+ c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
+ c.translate(-.176*f.w*Math.sin(f.yaw),f.eyeY*f.h+.16*f.h*Math.sin(f.pitch))
+ c.globalAlpha*=organs?.72:.92
+ c.drawImage(surface,-.763*f.w,-.763*f.h,1.526*f.w,1.526*f.h)
+ c.restore()
+ }else renderSkullVolume(c,f,{wire})
+ if(organs){
+ c.save()
+ c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
+ c.beginPath();c.rect(-f.w,-f.h,2*f.w,(1+f.eyeY-.095)*f.h);c.clip()
+ c.rotate(-Math.atan2(f.u.y,f.u.x));c.translate(-f.origin.x,-f.origin.y)
+ faceBrain(c,f);c.restore()
+ if(section||(!surface&&!eyes.length))facialDetails(c,f,section)
+ }
+ c.restore()
+}
+export function renderXray(ctx,{fitScale=1,section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
  const raw=showFace&&faces[0]?skullFrame(faces[0],rect,mirror):null
  const head=(showFace&&headTrack?headTrack(raw,now):raw)||(showFace&&!demo?poseHead(pose,rect,mirror):null)
@@ -116,9 +152,9 @@ export function renderXray(ctx,{section=false,headTrack=null,organs=true,insetTi
  ctx.globalAlpha=clamp(opacity,.15,1);
  if([11,12].every(i=>pose[i]&&!(pose[i].visibility<.45))){
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
- if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands))count.faces++
+ if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands,fitScale))count.faces++
  }
- if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs){faceBrain(ctx,base);facialDetails(ctx,base,section)}count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
+ if(head){const base=head;first??=base;liveSkull(ctx,base,faces[0],rect,mirror,organs,wire,section,demo);count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire)
  if(organs){
  ctx.save();ctx.lineCap='round'

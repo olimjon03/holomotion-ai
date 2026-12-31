@@ -1,3 +1,5 @@
+import {poseFilter} from './tracking.js'
+let stablePose=poseFilter()
 import {model as anatomyModel} from './cortex.js'
 let orbitDrag=null
 function orbitView(kind){
@@ -17,9 +19,12 @@ function showModel(){
  if(brain){
  const diameter=size*.712
  const y=H*.545-size*.455*.246*Math.cos(b)
+ ctx.save()
+ ctx.globalAlpha=1-params.boneOpacity
+ const front=Math.max(0,Math.cos(a)*Math.cos(b))
+ const edge=H*.545-size*.455*(.158+.43*Math.sin(b))*front
+ ctx.beginPath();ctx.rect(0,0,W,Math.max(0,edge+size*(1-front)));ctx.clip()
  ctx.drawImage(brain,(W-diameter)/2,y-diameter/2,diameter,diameter)
- ctx.save();const shell=anatomyModel(params.eyes?"skullLayer":"emptySkullLayer",a,b,params.boneOpacity)
- if(shell)ctx.drawImage(shell,(W-size)/2,(H-size)/2+H*.045,size,size)
  ctx.restore()
  }
  }
@@ -57,7 +62,7 @@ function snapshot(video){
  const w=video.videoWidth,h=video.videoHeight
  if(!w||!h)return video
  if(capture.width!==w||capture.height!==h){
-  capture.width=w;capture.height=h;headTrack=headFilter()
+  capture.width=w;capture.height=h;stablePose=poseFilter();headTrack=headFilter()
  }
  captureCtx.drawImage(video,0,0,w,h)
  captured=true
@@ -78,12 +83,7 @@ async function detectBody(v,now){
  }
  lastPose=now
  try{const next=poseModel.detectForVideo(v,now).landmarks[0]||[]
- pose=next.map((q,i)=>{
- const old=pose[i]
- if(!old||old.visibility<.45)return q
- const alpha=Math.min(1,.42+8*Math.hypot(old.x-q.x,old.y-q.y))
- return {...q,x:old.x+(q.x-old.x)*alpha,y:old.y+(q.y-old.y)*alpha}
- })}catch{pose=[];retry=now+3000}
+ pose=stablePose(next,now,v.width/v.height||1)}catch{pose=[];retry=now+3000}
 }
 let windows=[],selected=0
 function scans(){
@@ -147,11 +147,11 @@ const dict={
  overlay:['Live overlays','실시간 오버레이','Jonli effektlar'],handOverlay:['Hand skeleton','손 골격','Qo‘l skeleti'],handOverlayDesc:['21 points per tracked hand','손당 21개 점','Har qo‘lga 21 nuqta'],faceOverlay:['Face contour','얼굴 윤곽','Yuz konturi'],faceOverlayDesc:['Local face landmarks, not recognition','로컬 얼굴 랜드마크, 신원 인식 아님','Mahalliy yuz nuqtalari, shaxsni tanimaydi'],facePoints:['Face points','얼굴 점','Yuz nuqtalari'],
  local:['Local processing','로컬 처리','Qurilmada ishlov'],experiments:['EXPERIMENTS','실험','TAJRIBALAR'],engine:['21 landmarks / hand','손당 21개 랜드마크','Har qo‘lga 21 nuqta'],privacy:['Camera frames stay on your device. No recording.','카메라 영상은 기기에서만 처리되며 녹화하지 않습니다.','Kamera kadrlari qurilmada qoladi. Yozib olinmaydi.'],workspace:['Workspace','작업 공간','Ish maydoni'],reset:['↻ Reset scene','↻ 장면 초기화','↻ Tiklash'],viewport:['Interactive viewport','인터랙티브 뷰','Interaktiv ekran'],camera:['Enable camera','카메라 켜기','Kamerani yoqish'],demo:['Pointer demo','포인터 데모','Demo'],flip:['Flip','전환','Almashtirish'],notice:['Try the demo with your mouse or touch. Camera is optional.','마우스나 터치로 데모를 체험하세요. 카메라는 선택 사항입니다.','Sichqoncha yoki barmoq bilan sinang. Kamera ixtiyoriy.'],tracking:['Tracking inspector','추적 정보','Tracking nazorati'],preview:['Input preview','입력 미리보기','Kirish tasviri'],previewDetail:['Simulated hand input','시뮬레이션 입력','Sun’iy qo‘l tasviri'],hands:['Hands','손','Qo‘llar'],points:['AI points','AI 점','AI nuqtalar'],gesture:['Gesture','제스처','Ishora'],controls:['Scene controls','장면 설정','Sozlamalar'],how:['How to interact','사용 방법','Boshqarish'],input:['Input','입력','Kirish'],inputDesc:['Pointer or camera landmarks','포인터 또는 카메라 랜드마크','Pointer yoki kamera nuqtalari'],interpret:['Interpret','분석','Tahlil'],interpretDesc:['Pinch, position & motion','집기, 위치 및 움직임','Chimchilash, joylashuv, harakat'],render:['Render','렌더링','Tasvirlash'],renderDesc:['Local interactive graphics','로컬 인터랙티브 그래픽','Mahalliy interaktiv grafika'],footer:['Experimental interface · no spatial calibration','실험용 인터페이스 · 공간 보정 없음','Tajriba interfeysi · fazoviy kalibrlash yo‘q']
 };
-let lang=localStorage.getItem('holo-lang')||'en';if(!['en','ko','uz'].includes(lang))lang='en';const ix=()=>['en','ko','uz'].indexOf(lang); const tr=(a)=>a[ix()]; const t=k=>tr(dict[k]||[k,k,k]);const canvas=$('view'),ctx=canvas.getContext('2d');let W=0,H=0,dpr=1,mode='trace',source='demo',pointer={x:.5,y:.5,pinch:false},prev=null, active=false, angle=0,scale=1, strokes=[],stroke=null,particle=[],vibes=new Array(6).fill(0),portal=.15,positions=[],grab=-1,power=false,audioCtx=null,sound=false,volume=.18,params={organs:true,xrayOpacity:.92,xrayFrame:true,xraySize:.82,xrayScan:false,xrayWire:false,density:700,speed:1,color:'#50e4dd',width:4,scale:1},last=performance.now(),fps=0,frameCounter=0, fpsTime=last,model=null,stream=null,epoch=0,facing='user',lastVideo=-1,tracked=[],cameraReady=false,faceModel=null,facePending=null,faceTracked=[],faceStatus='idle',lastFace=0,mpRuntime=null,scanCenter={x:.48,y:.5},scanDrag=false;
+let lang=localStorage.getItem('holo-lang')||'en';if(!['en','ko','uz'].includes(lang))lang='en';const ix=()=>['en','ko','uz'].indexOf(lang); const tr=(a)=>a[ix()]; const t=k=>tr(dict[k]||[k,k,k]);const canvas=$('view'),ctx=canvas.getContext('2d');let W=0,H=0,dpr=1,mode='trace',source='demo',pointer={x:.5,y:.5,pinch:false},prev=null, active=false, angle=0,scale=1, strokes=[],stroke=null,particle=[],vibes=new Array(6).fill(0),portal=.15,positions=[],grab=-1,power=false,audioCtx=null,sound=false,volume=.18,params={fitScale:1,organs:true,xrayOpacity:.92,xrayFrame:true,xraySize:.82,xrayScan:false,xrayWire:false,density:700,speed:1,color:'#50e4dd',width:4,scale:1},last=performance.now(),fps=0,frameCounter=0, fpsTime=last,model=null,stream=null,epoch=0,facing='user',lastVideo=-1,tracked=[],cameraReady=false,faceModel=null,facePending=null,faceTracked=[],faceStatus='idle',lastFace=0,mpRuntime=null,scanCenter={x:.48,y:.5},scanDrag=false;
 function resize(){let r=canvas.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.max(1,Math.round(W*dpr));canvas.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 function notice(text){$('notice').textContent=text}
 function setMode(next){mode=next;reset();renderLabels()}
-function reset(){headTrack=headFilter();captured=false;params.turn=0;params.view=null;params.section=false;windows=[];selected=0;pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
+function reset(){stablePose=poseFilter();headTrack=headFilter();captured=false;params.fitScale=1;params.turn=0;params.view=null;params.section=false;windows=[];selected=0;pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
 function renderLabels(){
  document.documentElement.lang=lang;$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(el=>{if(el.id==='notice'&&source!=='demo')return;el.textContent=t(el.dataset.t)});
  $('modes').replaceChildren(...modes.map(m=>{const b=document.createElement('button');b.className='mode-button';b.dataset.mode=m;b.setAttribute('aria-pressed',m===mode);const a=document.createElement('span');a.className='ico';a.textContent=modeMeta[m][0];const c=document.createElement('span');c.textContent=tr(modeMeta[m][1]);const sub=document.createElement('small');sub.textContent=tr(modeMeta[m][2]);c.append(sub);b.append(a,c);b.onclick=()=>setMode(m);return b}));
@@ -179,7 +179,7 @@ function renderControls(){
  node.append(tip);return
  }
  btn(params.section?tr(['Normal eyes','눈 보기','Oddiy ko‘z']):tr(['Eye cross-section','안구 단면','Ko‘z kesimi']),()=>{params.organs=true;params.section=!params.section;renderControls()})
- windowControls(btn);
+ windowControls(btn);range(tr(['Torso size','몸통 크기','Tana o‘lchami']),'fitScale',.75,1.25,.01);
  if(source==='demo')range(tr(['Head turn °','머리 회전 °','Bosh burilishi °']),'turn',-89,89,1);
  btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}
  if(mode==='forge'){range(tr(['Scale','크기','O‘lcham']),'scale',.5,1.8,.05);range(tr(['Rotation speed','회전 속도','Aylanish tezligi']),'speed',0,2,.1)}
@@ -226,7 +226,7 @@ function xray(){
  const f=demoXray(undefined,1,angle).faces[0]
  data.faces=[f.map(q=>({x:.5+((q.x-.4)*.31+.023*Math.sin(angle))*H/W,y:.108+(q.y-.49)*.361,z:q.z*.31*H/W}))]
  }
- const counts=renderXray(ctx,{...data,section:params.section,headTrack:demo?null:headTrack,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
+ const counts=renderXray(ctx,{...data,fitScale:params.fitScale,section:params.section,headTrack:demo?null:headTrack,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
  if(!demo){
  const seen=i=>pose[i]&&!(pose[i].visibility<.45)
  const status=retry>performance.now()?tr(['Body tracking failed · retrying','전신 인식 오류 · 재시도 중','Tana modeli yuklanmadi · qayta urinish']):!poseModel?tr(['Loading body model…','모델 로딩 중','Tana modeli yuklanmoqda…']):!seen(11)||!seen(12)?tr(['Show both shoulders','양쪽 어깨를 보여 주세요','Ikkala yelkangizni ko‘rsating']):!seen(23)||!seen(24)?tr(['Upper body · step back for more','상체 · 뒤로 이동하세요','Yuqori tana · orqaga turing']):''
@@ -240,7 +240,7 @@ function updateTracking(now){if(source!=='camera'||!cameraReady||!stream)return;
  $('face-points').textContent=faceTracked.reduce((n,f)=>n+f.length,0)
 }
 function frame(now){const dt=Math.min(.04,(now-last)/1000);last=now;frameCounter++;if(now-fpsTime>750){fps=Math.round(frameCounter*1000/(now-fpsTime));$('fps').textContent=fps+' FPS';frameCounter=0;fpsTime=now}if(mode==='xray'&&params.view){if(W&&H)showModel();requestAnimationFrame(frame);return}updateTracking(now);if(W&&H){if(source==='camera')cameraBackdrop();else background();ctx.save();if(source==='camera'){const r=fit();if(r){ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.height);ctx.clip()}}({trace,xray,forge,particles,draw,strings,circuits,portal:portalDraw})[mode](dt);if(source==='demo'&&mode!=='trace'&&mode!=='xray'||source==='camera'&&tracked.length&&mode!=='trace'&&mode!=='xray'){circle(pointer.x*W,pointer.y*H,active?13:7,active?'#ffc47c':'#76e7e4');circle(pointer.x*W,pointer.y*H,2,'#efffff',true)}ctx.restore();if(source==='camera'&&mode!=='xray')overlays()}requestAnimationFrame(frame)}
-function stopCamera(){headTrack=headFilter();captured=false;pose=[];anchor=null;epoch++;cameraReady=false;stream?.getTracks().forEach(t=>t.stop());stream=null;const v=$('video');v.pause();v.srcObject=null;source='demo';tracked=[];faceTracked=[];lastVideo=-1;lastFace=0;applyInput(null);$('stage').classList.remove('live');$('stage').style.removeProperty('--camera-ratio');renderLabels();$('camera').disabled=false;$('switch').disabled=true;$('track-tag').textContent='DEMO';$('source-tag').textContent='POINTER DEMO';$('stage-state').textContent='Ready';$('hands').textContent=0;$('points').textContent=0;$('face-points').textContent=0;$('gesture').textContent='Pointer';setFaceStatus('idle')}
+function stopCamera(){stablePose=poseFilter();headTrack=headFilter();captured=false;pose=[];anchor=null;epoch++;cameraReady=false;stream?.getTracks().forEach(t=>t.stop());stream=null;const v=$('video');v.pause();v.srcObject=null;source='demo';tracked=[];faceTracked=[];lastVideo=-1;lastFace=0;applyInput(null);$('stage').classList.remove('live');$('stage').style.removeProperty('--camera-ratio');renderLabels();$('camera').disabled=false;$('switch').disabled=true;$('track-tag').textContent='DEMO';$('source-tag').textContent='POINTER DEMO';$('stage-state').textContent='Ready';$('hands').textContent=0;$('points').textContent=0;$('face-points').textContent=0;$('gesture').textContent='Pointer';setFaceStatus('idle')}
 async function visionRuntime(){mpRuntime??=(async()=>{const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');const files=await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');return {mp,files}})();try{return await mpRuntime}catch(e){mpRuntime=null;throw e}}
 async function startCamera(){stopCamera();const id=epoch;$('camera').disabled=true;notice(tr(['Requesting camera permission…','카메라 권한 요청 중…','Kamera ruxsati so‘ralmoqda…']));
  try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera needs HTTPS or localhost');const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false});if(id!==epoch){s.getTracks().forEach(t=>t.stop());return}stream=s;const actual=s.getVideoTracks()[0]?.getSettings().facingMode;if(actual==='user'||actual==='environment')facing=actual;const v=$('video');v.muted=true;v.playsInline=true;v.srcObject=s;await v.play();if(id!==epoch)return;source='camera';params.view=null;params.xrayScan=false;renderControls();cameraReady=true;$('stage').classList.add('live');$('stage').style.setProperty('--camera-ratio',String(v.videoWidth/v.videoHeight||16/9));$('switch').disabled=false;$('camera').disabled=false;$('source-tag').textContent='LIVE CAMERA';$('track-tag').textContent='LIVE';$('stage-state').textContent='Camera';$('stage-hint').textContent='HAND / FACE LANDMARKS';notice(tr(['Camera active. Loading tracking models…','카메라 활성화. 추적 모델을 로드합니다…','Kamera faol. Kuzatuv modellari yuklanmoqda…']));

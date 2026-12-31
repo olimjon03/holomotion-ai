@@ -34,7 +34,7 @@ function socket(mesh,side){
 export function buildSkullMesh(){
  const m=[];
  // Cranial vault and temporal walls; open the lower forward area for orbital geometry.
- ellipsoid(m,[0,.209,-.176],[.50,.425,.57],{cut:(t,a)=>t>.59&&Math.sin(a)>.32},14,32);
+ ellipsoid(m,[0,.209,-.176],[.50,.425,.57],{cut:(t,a)=>t>.59&&Math.sin(a)>.32},26,60);
  for(const s of [-1,1]){
   socket(m,s);
   // Zygomatic arch, temporal process and cheek ridge.
@@ -175,7 +175,7 @@ export function skullSurface(eyes=true){
  ellipsoid(parts,[0,.921,.22],[.121,.068,.075],{},10,24)
  for(const s of [-1,1]){
   ellipsoid(parts,[s*.245,.365,.082],[.169,.128,.074],{material:'socket'},14,28)
-  if(eyes)ellipsoid(parts,[s*.245,.365,.198],[.115,.103,.114],{material:'eye'},26,40)
+  if(eyes)ellipsoid(parts,[s*.245,.365,.198],[.108,.078,.105],{material:'eye'},26,40)
   tube(parts,[[s*.045,.277,.257],[s*.18,.226,.25],[s*.33,.246,.22],[s*.435,.34,.135]],[.036,.048,.049,.044],{},16)
   tube(parts,[[s*.395,.355,.1],[s*.43,.414,.17],[s*.34,.489,.22],[s*.18,.5,.25],[s*.105,.43,.27]],[.045,.048,.044,.035,.028],{},16)
   ellipsoid(parts,[s*.255,.51,.172],[.145,.094,.093],{},12,24)

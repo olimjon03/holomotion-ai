@@ -152,3 +152,39 @@ test('skull has teeth and sockets with optional eyes, valid indices and full rot
  assert.ok(ids.has(14)&&ids.has(15)&&ids.has(16))
  }
 })
+import {poseFilter,torsoFit} from '../tracking.js'
+import {eyeContours} from '../xray.js'
+test('stationary jitter is suppressed while a purposeful move follows promptly',()=>{
+ const filter=poseFilter(),seq=[]
+ for(let i=0;i<60;i++){
+ const p=sample(1)
+ p[11].x+=i%2?.003:-.003
+ const result=filter(p,50*i,1)
+ seq.push(result[11].x)
+ }
+ const tail=seq.slice(10)
+ const jitter=Math.max(...tail)-Math.min(...tail)
+ console.log('Filtered shoulder jitter',jitter,'raw 0.006')
+ assert.ok(jitter<.003)
+ const p=sample(1)
+ p[11].x+=.12;p[12].x+=.12
+ assert.ok(Math.abs(filter(p,3000)[11].x-p[11].x)<.01)
+})
+test('brief detection gaps hold the torso, sustained loss clears it',()=>{
+ const f=poseFilter(),p=sample(1)
+ const a=f(p,0)
+ assert.equal(f([],80),a)
+ assert.equal(f([],240).length,0)
+})
+test('torso width follows shoulders and scale matches camera distance',()=>{
+ const p=sample(1)
+ const q=k=>torsoFit(p.map(v=>({x:v.x*k,y:v.y*k})))
+ assert.ok(Math.abs(q(1000).width-228)<.01)
+ assert.equal(q(1000).length,2*q(500).length)
+})
+test('eyelid masks mirror with the camera and tolerate missing points',()=>{
+ const p=Array.from({length:478},()=>({x:.2,y:.4}))
+ assert.equal(eyeContours(p,rect,false).length,2)
+ assert.equal(eyeContours(p,rect,true)[0][0].x,640)
+ assert.equal(eyeContours([],rect,false).length,0)
+})

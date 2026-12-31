@@ -79,21 +79,24 @@ void main(){
  color*=.96+.04*sin(p.y*123.+sin(p.x*66.)*2.);
  }
  if(id>13.5){
-  color=vec3(.92,.855,.735)*(.98+.018*sin(117.*p.y+35.*p.x)*cos(145.*p.z));
+  vec3 bone=texture2D(atlas,.5+.49*p.xy).rgb;
+  vec3 lateral=texture2D(atlas,.5+.49*p.zy).rgb;
+  color=mix(vec3(.91,.853,.751),mix(bone,lateral,axis.x),.68);
+  color*=.87+.13*smoothstep(-.5,.6,p.y);
   if(id>14.5)color=vec3(1.,.976,.898);
   if(id>15.5)color=vec3(.105,.078,.092);
   if(id>16.5){
    vec2 eye=(vec2(abs(p.x),p.y)-vec2(.3528,.0216))/.158;
    float r=length(eye);
-   color=vec3(.96,.95,.92);
+   color=vec3(.91,.895,.85)*(.93-.25*abs(eye.y));
    if(p.z>.54){
     float a=atan(eye.y,eye.x);
     float ray=.12*sin(63.*a+8.*r)+.09*sin(107.*a-5.*r);
-    vec3 iris=mix(vec3(.64,.41,.16),vec3(.06,.45,.48),smoothstep(.19,.46,r))+ray;
-    iris=mix(iris,vec3(.025,.09,.13),smoothstep(.42,.56,r));
+    vec3 iris=mix(vec3(.52,.31,.12),vec3(.25,.155,.084),smoothstep(.19,.46,r))+ray;
+    iris=mix(iris,vec3(.065,.045,.028),smoothstep(.42,.56,r));
     color=mix(iris,color,smoothstep(.55,.59,r));
     color=mix(vec3(.012,.024,.04),color,smoothstep(.206,.23,r));
-    color+=vec3(.86)*(1.-smoothstep(.04,.096,length(eye-vec2(.14,.19))));
+    color+=vec3(.86)*(1.-smoothstep(.04,.096,length(eye-vec2(.14*sign(p.x),.19))));
    }
   }
  }
@@ -196,7 +199,7 @@ export function model(kind,yaw,pitch,opacity=1){
  if(typeof Image==='undefined')return null
  if(!views[kind]){
  const img=new Image()
- img.src=new URL(kind==='brain'?'./cortex.webp':'./anatomy.webp',import.meta.url).href
+ img.src=new URL(kind==='brain'?'./cortex.webp':kind==='torso'?'./anatomy.webp':'./bone.webp',import.meta.url).href
  views[kind]={img}
  }
  const v=views[kind]

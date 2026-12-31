@@ -1,3 +1,4 @@
+import {torsoFit} from './tracking.js'
 import {model} from './cortex.js'
 import {renderBrain} from './head.js'
 import {overlayPoint,clamp} from './core.js'
@@ -81,21 +82,22 @@ function thorax(c,organs,time,side,partial){
  ink(c,'M-10 13 H10 L6 114 0 128 -6 114Z',2,'#ccedff45')
  if(organs){c.globalAlpha=Math.min(1,c.globalAlpha/.58);organsLayer(c,time,side)}
 }
-export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hands=true){
+export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hands=true,fitScale=1){
  const p=pose.map(v=>v&&!(v.visibility<.45)?overlayPoint(v,r,m):null)
  if(!p[11]||!p[12])return false
- const a=mid(p[11],p[12])
- const partial=!p[23]||!p[24]
- const dx=p[12].x-p[11].x,dy=p[12].y-p[11].y
- const scale=Math.sign(dx||1)*300/220
- const b=partial?{x:a.x-dy*scale,y:a.y+dx*scale}:mid(p[23],p[24])
- const L=dist(a,b)
- if(!Number.isFinite(L)||L<10)return false
+ const fit=torsoFit(p,pose.hipWeight)
+ if(!fit)return false
+ if(pose.fit){
+ fit.width=pose.fit.width*r.height/1000
+ fit.length=pose.fit.length*r.height/1000
+ fit.angle=pose.fit.angle*(m?-1:1)
+ }
+ const {partial,length:L}=fit,a={x:fit.x,y:fit.y}
  if(partial)for(const i of [23,24,25,26,27,28,29,30,31,32])p[i]=null
  const k=L/300
  c.save();c.lineJoin=c.lineCap='round'
- c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(a.x-b.x,b.y-a.y))
- c.scale(k*clamp(dist(p[11],p[12])/(220*k),.35,1.45),k)
+ c.save();c.translate(a.x,a.y);c.rotate(fit.angle)
+ c.scale(fit.width/220*fitScale,k*fitScale)
  thorax(c,organs,time,pose[0]&&m?-1:1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
@@ -182,15 +184,14 @@ export function faceBrain(c,f){
  const surface=model('brain',f.yaw,f.pitch)
  if(!surface){if(atlasReady())renderBrain(c,f,atlas);return}
  c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
- c.translate(-.16*f.w*Math.sin(f.yaw),f.h*(f.eyeY-.235))
- c.drawImage(surface,-.58*f.w,-.37*f.h,1.16*f.w,.74*f.h)
+ c.translate(-.16*f.w*Math.sin(f.yaw),f.h*(f.eyeY-.288))
+ c.drawImage(surface,-.57*f.w,-.342*f.h,1.14*f.w,.684*f.h)
  c.restore()
 }
 function organsLayer(c,time,side){
  if(atlasReady()){
  c.save();c.scale(side,1)
- const breath=Math.sin(time*.0015)
- const paint=()=>c.drawImage(atlas,175,360,672,1176,-95,-37,190,326+breath*3)
+ const paint=()=>c.drawImage(atlas,175,360,672,1176,-85,-46,170,307)
  paint()
  const pulse=1+.028*Math.max(0,Math.sin(time*.0075))**6
  c.beginPath();c.ellipse(9,65,33,34,0,0,Math.PI*2);c.clip()
