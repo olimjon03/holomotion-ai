@@ -152,18 +152,3 @@ test('skull has teeth and sockets with optional eyes, valid indices and full rot
  assert.ok(ids.has(14)&&ids.has(15)&&ids.has(16))
  }
 })
-
-test('skull scan isolates head inside a square on portrait camera',()=>{
- const rects=[]
- let outlines=0
- const ctx=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
- if(k==='rect')rects.push(args)
- if(k==='lineTo')outlines++
- for(const x of args)if(typeof x==='number')assert.ok(Number.isFinite(x))
- return {width:45,addColorStop(){}}
- })})
- const n=renderXray(ctx,{...demoXray(),pose:sample(.6),rect:{x:0,y:0,width:360,height:600},film:true,scan:{x:.5,y:.5,size:.5}})
- assert.deepEqual(n,{faces:1,hands:0})
- assert.equal(rects[1][2],rects[1][3])
- assert.ok(outlines>200)
-})

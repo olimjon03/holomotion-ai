@@ -1,6 +1,6 @@
 import {body,faceBrain,anatomyInset} from './body.js'
 import {overlayPoint,clamp,distance} from './core.js';
-import {radiograph,facialDetails,renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
+import {facialDetails,renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
 
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 const add=(p,u,n)=>({x:p.x+u.x*n,y:p.y+u.y*n});
@@ -66,7 +66,7 @@ function frame(ctx,b,caption){
 }
 export function scanBounds(rect,scan={x:.5,y:.5,size:.64}){
  if(!rect||![rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)||rect.width<=0||rect.height<=0)return null;
- const size=clamp(Number.isFinite(scan.size)?scan.size:.64,.20,1),w=Math.min(rect.width,rect.height*(scan.square?1:1.02))*size,h=scan.square?w:rect.height*size;
+ const size=clamp(Number.isFinite(scan.size)?scan.size:.64,.20,1),w=Math.min(rect.width,rect.height*1.02)*size,h=rect.height*size;
  const x=rect.x+clamp(Number.isFinite(scan.x)?scan.x:.5,0,1)*rect.width-w/2,y=rect.y+clamp(Number.isFinite(scan.y)?scan.y:.5,0,1)*rect.height-h/2;
  return {x:clamp(x,rect.x,rect.x+rect.width-w),y:clamp(y,rect.y,rect.y+rect.height-h),w,h};
 }
@@ -104,12 +104,11 @@ export function poseHead(pose,r,mirror){
  const u={x:Math.cos(angle),y:Math.sin(angle)},v={x:-u.y,y:u.x}
  return {origin:add(center,v,-h*.46),u,v,w,h,eyeY:.34,jaw:0,yaw,pitch:0,roll:angle*180/Math.PI}
 }
-export function renderXray(ctx,{film=false,section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
+export function renderXray(ctx,{section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
- if(film){pose=[];hands=[];organs=false}
  const raw=showFace&&faces[0]?skullFrame(faces[0],rect,mirror):null
  const head=(showFace&&headTrack?headTrack(raw,now):raw)||(showFace&&!demo?poseHead(pose,rect,mirror):null)
- const boxes=(Array.isArray(scan)?scan:scan?[scan]:[]).map(v=>scanBounds(rect,film?{...v,square:true}:v)).filter(Boolean)
+ const boxes=(Array.isArray(scan)?scan:scan?[scan]:[]).map(v=>scanBounds(rect,v)).filter(Boolean)
  const b=boxes[selected]||boxes[0];
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
  if(showFace&&showFrame&&b)for(const f of faces)markers(ctx,f,rect,mirror);
@@ -119,7 +118,7 @@ export function renderXray(ctx,{film=false,section=false,headTrack=null,organs=t
  ctx.save();ctx.fillStyle='#00102177';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);ctx.restore()
  if(body(ctx,pose,rect,mirror,wire,hands.map(h=>overlayPoint(h[0],rect,mirror)),organs,now,showFace&&!head,showHands))count.faces++
  }
- if(head){const base=head;first??=base;if(film)radiograph(ctx,base,showFrame);else renderSkullVolume(ctx,base,{wire});if(organs){faceBrain(ctx,base);facialDetails(ctx,base,section)}count.faces++;if(showFrame&&!b&&!demo&&!film){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
+ if(head){const base=head;first??=base;renderSkullVolume(ctx,base,{wire});if(organs){faceBrain(ctx,base);facialDetails(ctx,base,section)}count.faces++;if(showFrame&&!b&&!demo){const corners=[[-.65,-.24],[.65,-.24],[-.65,1.12+base.jaw],[.65,1.12+base.jaw]].map(([x,y])=>skullPoint(base,x,y));frame(ctx,trackingBounds(corners,6),demo?'DEMO · SKULL':'SKULL · TILT '+Math.round(base.roll)+'°')}}
  if(showHands)for(const h of hands){const bones=handBones(h,rect,mirror);if(!bones.length)continue;renderBoneVolumes(ctx,bones,wire)
  if(organs){
  ctx.save();ctx.lineCap='round'
@@ -156,5 +155,4 @@ export function demoXray(pointer={x:.65,y:.5},aspect=1.6,turn=0){
  const coords=[[0,.47],[-.19,.23],[-.36,.10],[-.48,-.01],[-.55,-.12],[-.31,.01],[-.34,-.24],[-.35,-.42],[-.36,-.55],[-.10,-.03],[-.12,-.33],[-.12,-.51],[-.12,-.65],[.13,-.01],[.15,-.27],[.15,-.44],[.15,-.56],[.32,.06],[.38,-.13],[.40,-.28],[.41,-.39]];
  coords.forEach(([x,y],i)=>{hand[i]={x:px+x*hw,y:py+y*hh}});return {faces:[face],hands:[hand]};
 }
-
 

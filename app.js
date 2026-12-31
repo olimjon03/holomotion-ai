@@ -17,12 +17,9 @@ function showModel(){
  if(brain){
  const diameter=size*.712
  const y=H*.545-size*.455*.246*Math.cos(b)
- ctx.save()
- ctx.globalAlpha=1-params.boneOpacity
- const front=Math.max(0,Math.cos(a)*Math.cos(b))
- const edge=H*.545-size*.455*(.158+.43*Math.sin(b))*front
- ctx.beginPath();ctx.rect(0,0,W,Math.max(0,edge+size*(1-front)));ctx.clip()
  ctx.drawImage(brain,(W-diameter)/2,y-diameter/2,diameter,diameter)
+ ctx.save();const shell=anatomyModel(params.eyes?"skullLayer":"emptySkullLayer",a,b,params.boneOpacity)
+ if(shell)ctx.drawImage(shell,(W-size)/2,(H-size)/2+H*.045,size,size)
  ctx.restore()
  }
  }
@@ -116,7 +113,6 @@ function windowControls(btn){
  })
 }
 function gesture(points){
- if(!params.xrayScan&&points.length<2)return
  const r=source==='camera'?fit():{x:0,y:0,width:W,height:H}
  if(!r)return
  if(points.length===1&&anchor?.d!=null)return
@@ -155,7 +151,7 @@ let lang=localStorage.getItem('holo-lang')||'en';if(!['en','ko','uz'].includes(l
 function resize(){let r=canvas.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.max(1,Math.round(W*dpr));canvas.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 function notice(text){$('notice').textContent=text}
 function setMode(next){mode=next;reset();renderLabels()}
-function reset(){headTrack=headFilter();captured=false;params.turn=0;params.film=true;params.view=null;params.section=false;windows=[];selected=0;pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
+function reset(){headTrack=headFilter();captured=false;params.turn=0;params.view=null;params.section=false;windows=[];selected=0;pose=[];anchor=null;touches.clear();params.xrayScan=false;scanCenter={x:.48,y:.5};scanDrag=false;angle=0;scale=1;strokes=[];stroke=null;vibes.fill(0);portal=.15;positions=[{x:.22,y:.79},{x:.5,y:.79},{x:.78,y:.79}];grab=-1;power=false;prev=null;particle=Array.from({length:1200},()=>({x:Math.random(),y:Math.random(),vx:0,vy:0}));renderControls()}
 function renderLabels(){
  document.documentElement.lang=lang;$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(el=>{if(el.id==='notice'&&source!=='demo')return;el.textContent=t(el.dataset.t)});
  $('modes').replaceChildren(...modes.map(m=>{const b=document.createElement('button');b.className='mode-button';b.dataset.mode=m;b.setAttribute('aria-pressed',m===mode);const a=document.createElement('span');a.className='ico';a.textContent=modeMeta[m][0];const c=document.createElement('span');c.textContent=tr(modeMeta[m][1]);const sub=document.createElement('small');sub.textContent=tr(modeMeta[m][2]);c.append(sub);b.append(a,c);b.onclick=()=>setMode(m);return b}));
@@ -167,7 +163,6 @@ function renderControls(){
  function btn(label,fn){let b=document.createElement('button');b.className='secondary';b.textContent=label;b.onclick=fn;node.append(b)}
  if(mode==='trace'){const p=document.createElement('p');p.textContent=tr(['Overlay positions follow the camera image.','오버레이는 카메라 영상 위치를 따릅니다.','Effektlar kamera tasviridagi nuqtalarni kuzatadi.']);node.append(p)}
  if(mode==='xray'){
- if(!params.view)btn(params.film?tr(['Full anatomy','전신 해부도','Butun tana']):tr(['Skull scan','두개골 스캔','Bosh skaneri']),()=>{params.film=!params.film;pose=[];params.xrayScan=false;renderControls()})
  if(params.view!=='skull')btn(tr(['Skull 360°','두개골 360°','Bosh suyagi 360°']),()=>orbitView('skull'))
  if(params.view!=='brain')btn(tr(['Brain 360°','뇌 360°','Miya 360°']),()=>orbitView('brain'))
  if(params.view!=='torso')btn(tr(['Organs 360°','장기 360°','A’zolar 360°']),()=>orbitView('torso'))
@@ -183,10 +178,10 @@ function renderControls(){
  tip.textContent=tr(['Drag to rotate · Anatomical simulation','드래그하여 회전 · 모의 해부도','Aylantirish uchun suring · Anatomik simulyatsiya'])
  node.append(tip);return
  }
- btn(params.section?tr(['Normal eyes','눈 보기','Oddiy ko‘z']):tr(['Eye cross-section','안구 단면','Ko‘z kesimi']),()=>{params.film=false;params.organs=true;params.section=!params.section;renderControls()})
+ btn(params.section?tr(['Normal eyes','눈 보기','Oddiy ko‘z']):tr(['Eye cross-section','안구 단면','Ko‘z kesimi']),()=>{params.organs=true;params.section=!params.section;renderControls()})
  windowControls(btn);
  if(source==='demo')range(tr(['Head turn °','머리 회전 °','Bosh burilishi °']),'turn',-89,89,1);
- btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.film=false;params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}
+ btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}
  if(mode==='forge'){range(tr(['Scale','크기','O‘lcham']),'scale',.5,1.8,.05);range(tr(['Rotation speed','회전 속도','Aylanish tezligi']),'speed',0,2,.1)}
  if(mode==='particles'){range(tr(['Particle count','입자 수','Zarrachalar soni']),'density',100,1200,50);range(tr(['Motion','움직임','Harakat']),'speed',.2,2,.1)}
  if(mode==='draw'){range(tr(['Brush width','붓 두께','Chiziq qalinligi']),'width',1,12,1);let n=document.createElement('input');n.type='color';n.setAttribute('aria-label','Brush color');n.value=params.color;n.oninput=()=>params.color=n.value;node.append(n);btn(tr(['Clear drawing','그림 지우기','Rasmni tozalash']),()=>{strokes=[];stroke=null})}
@@ -231,15 +226,7 @@ function xray(){
  const f=demoXray(undefined,1,angle).faces[0]
  data.faces=[f.map(q=>({x:.5+((q.x-.4)*.31+.023*Math.sin(angle))*H/W,y:.108+(q.y-.49)*.361,z:q.z*.31*H/W}))]
  }
- if(params.film&&demo){
- const h=Math.min(H*.62,W*.63)
- data.faces=[data.faces[0].map(p=>({x:.5+(p.x-.5)*h/(H*.115),y:.565+(p.y-.108)*h/(H*.115),z:p.z*h/(H*.115)}))]
- }
- const counts=renderXray(ctx,{...data,film:params.film,section:params.section,headTrack:demo?null:headTrack,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
- if(params.film){
- if(!counts.faces)label(tr(['Look at the camera','카메라를 봐 주세요','Kameraga qarang']),W/2,H*.85)
- return
- }
+ const counts=renderXray(ctx,{...data,section:params.section,headTrack:demo?null:headTrack,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
  if(!demo){
  const seen=i=>pose[i]&&!(pose[i].visibility<.45)
  const status=retry>performance.now()?tr(['Body tracking failed · retrying','전신 인식 오류 · 재시도 중','Tana modeli yuklanmadi · qayta urinish']):!poseModel?tr(['Loading body model…','모델 로딩 중','Tana modeli yuklanmoqda…']):!seen(11)||!seen(12)?tr(['Show both shoulders','양쪽 어깨를 보여 주세요','Ikkala yelkangizni ko‘rsating']):!seen(23)||!seen(24)?tr(['Upper body · step back for more','상체 · 뒤로 이동하세요','Yuqori tana · orqaga turing']):''
@@ -248,7 +235,7 @@ function xray(){
 }
 function setFaceStatus(state){faceStatus=state;if(source!=='camera'&&state!=='idle')return;$('face-state').textContent=({idle:'—',loading:tr(['Loading','로딩','Yuklanmoqda']),ready:tr(['Ready','준비','Tayyor']),failed:tr(['Unavailable','사용 불가','Mavjud emas'])})[state]||'—'}
 async function loadFace(){if(faceModel){setFaceStatus('ready');return}if(facePending)return facePending;setFaceStatus('loading');facePending=(async()=>{try{const {mp,files}=await visionRuntime();faceModel=await mp.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.4,minFacePresenceConfidence:.4,minTrackingConfidence:.45});if($('face-overlay').checked)setFaceStatus('ready')}catch{if($('face-overlay').checked)setFaceStatus('failed')}finally{facePending=null}})();return facePending}
-function updateTracking(now){if(source!=='camera'||!cameraReady||!stream)return;const v=$('video');if(v.readyState<2||lastVideo===v.currentTime)return;lastVideo=v.currentTime;const input=mode==='xray'?snapshot(v):v;if(mode==='xray'&&!params.film)detectBody(input,now);if(model)try{const result=model.detectForVideo(input,now);tracked=result.landmarks||[];if(mode==='xray'&&(params.xrayScan||params.film&&tracked.length===2)&&!scanDrag)gesture(tracked.map(h=>viewportHandInput(h,fit(),W,H,mirrored())).filter(p=>p?.pinch));const p=viewportHandInput(tracked[0],fit(),W,H,mirrored());applyInput(p);$('hands').textContent=tracked.length;$('points').textContent=tracked.reduce((n,h)=>n+h.length,0);$('gesture').textContent=p?(p.pinch?'Pinch':'Open'):'—'}catch{tracked=[];applyInput(null);$('hands').textContent=0;$('points').textContent=0;$('gesture').textContent='—'}
+function updateTracking(now){if(source!=='camera'||!cameraReady||!stream)return;const v=$('video');if(v.readyState<2||lastVideo===v.currentTime)return;lastVideo=v.currentTime;const input=mode==='xray'?snapshot(v):v;if(mode==='xray')detectBody(input,now);if(model)try{const result=model.detectForVideo(input,now);tracked=result.landmarks||[];if(mode==='xray'&&params.xrayScan&&!scanDrag)gesture(tracked.map(h=>viewportHandInput(h,fit(),W,H,mirrored())).filter(p=>p?.pinch));const p=viewportHandInput(tracked[0],fit(),W,H,mirrored());applyInput(p);$('hands').textContent=tracked.length;$('points').textContent=tracked.reduce((n,h)=>n+h.length,0);$('gesture').textContent=p?(p.pinch?'Pinch':'Open'):'—'}catch{tracked=[];applyInput(null);$('hands').textContent=0;$('points').textContent=0;$('gesture').textContent='—'}
  if(faceModel&&$('face-overlay').checked&&(mode==='xray'||now-lastFace>85)){lastFace=now;try{faceTracked=faceModel.detectForVideo(input,now).faceLandmarks||[];setFaceStatus('ready')}catch{faceTracked=[];setFaceStatus('failed')}}
  $('face-points').textContent=faceTracked.reduce((n,f)=>n+f.length,0)
 }
@@ -263,5 +250,4 @@ async function startCamera(){stopCamera();const id=epoch;$('camera').disabled=tr
 }
 $('face-overlay').onchange=()=>{faceTracked=[];$('face-points').textContent=0;headTrack=headFilter();if(source==='camera'&&$('face-overlay').checked)loadFace();else setFaceStatus('idle')};
 $('camera').onclick=startCamera;$('demo').onclick=()=>{stopCamera();notice(t('notice'))};$('switch').onclick=()=>{facing=facing==='user'?'environment':'user';startCamera()};$('reset').onclick=reset;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{notice('Fullscreen is unavailable.')}};$('lang').onchange=e=>{lang=e.target.value;localStorage.setItem('holo-lang',lang);renderLabels()};window.addEventListener('pagehide',()=>{stream?.getTracks().forEach(t=>t.stop());audioCtx?.close()});reset();renderLabels();setFaceStatus('idle');requestAnimationFrame(frame);
-
 
