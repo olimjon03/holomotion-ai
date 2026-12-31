@@ -85,6 +85,40 @@ function thorax(c,organs,time,side,partial){
  ink(c,'M-10 13 H10 L6 114 0 128 -6 114Z',2,'#ccedff45')
  if(organs){c.globalAlpha=Math.min(1,c.globalAlpha/.58);organsLayer(c,time,side)}
 }
+// Assign each detected hand once, even when a sleeve hides the pose wrist.
+export function armTargets(points,roots,length){
+ const result=[0,1].map(i=>({wrist:points[15+i],elbow:points[13+i]}))
+ const candidates=[]
+ for(const [i,arm] of result.entries()){
+  const shoulder=points[11+i]
+  for(const root of roots){
+   if(!root||!shoulder)continue
+   const reach=dist(root,shoulder)/length
+   const forearm=arm.elbow?dist(root,arm.elbow)/length:null
+   if(reach>1.42||forearm>.98)continue
+   const wristError=arm.wrist?dist(root,arm.wrist)/length:Infinity
+   const raised=root.y<shoulder.y&&reach<.62
+   const score=Math.min(wristError,!arm.wrist||raised?.34+reach*.24:Infinity)
+   if(score<.69)candidates.push({arm,root,score})
+  }
+ }
+ const used=new Set()
+ for(const {arm,root} of candidates.sort((a,b)=>a.score-b.score)){
+  if(arm.matched||used.has(root))continue
+  used.add(root)
+  arm.matched=true
+  arm.wrist=root
+ }
+ for(const [i,arm] of result.entries()){
+  if(!arm.matched||arm.elbow)continue
+  const shoulder=points[11+i],w=arm.wrist
+  const side=shoulder.x<points[12-i].x?-1:1
+  // For a raised hand, keep the inferred elbow below and outside the shoulder.
+  const drop=Math.min(.56*length,Math.max(.14*length,w.y-shoulder.y+.56*length))
+  arm.elbow={x:shoulder.x*.65+w.x*.35+side*.13*length,y:shoulder.y+drop}
+ }
+ return result
+}
 export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hands=true,fitScale=1){
  const p=pose.map(v=>v&&!(v.visibility<.45)?overlayPoint(v,r,m):null)
  if(!p[11]||!p[12])return false
@@ -160,15 +194,15 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  }
  const hasHead=head&&p[7]&&p[8]
  if(hasHead)bone(mid(p[7],p[8]),a,10);if(hasHead){skull(c,p[7],p[8],L,organs)}
+ const targets=armTargets(p,hands?handRoots:[],L)
  for(let i=0;i<2;i++){
- const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
+ const at=n=>p[n+i],{wrist:w,elbow:e,matched}=targets[i],ank=at(27),toe=at(31)
  const side=at(11)&&at(11).x<a.x?1:-1
  // Bind the humeral head to the same transform as the clavicle.
  const radius=-side*fit.width*.49*fitScale
  const shoulder={x:a.x+radius*Math.cos(fit.angle),y:a.y+radius*Math.sin(fit.angle)}
  arm(organs||wire?at(11):shoulder,e,false,side)
- const wrist=w&&handRoots.find(q=>q&&dist(q,w)<L*.16)||w
- arm(e,wrist,true,side)
+ arm(e,w,true,side)
  bone(at(23),at(25),19);bone(at(25),ank,12,i?6:-6);bone(at(25),ank,5,i?-12:12)
  if(at(25))ring(c,at(25).x,at(25).y,12*k,14*k)
  bone(ank,at(29),10)
@@ -182,7 +216,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  }
  }}
  if(ank&&toe)digits(ank,Math.atan2(toe.y-ank.y,toe.x-ank.x),dist(ank,toe),true)
- if(hands&&w&&e&&!handRoots.some(q=>q&&dist(q,w)<L*.2)){
+ if(hands&&w&&e&&!matched&&!handRoots.some(q=>q&&dist(q,w)<L*.2)){
  const guide=at(19)||w,base=at(19)?w:e
  digits(w,Math.atan2(guide.y-base.y,guide.x-base.x),L*.31,false)
  }

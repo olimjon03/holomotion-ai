@@ -311,3 +311,22 @@ test('torso retains calibrated height when hips leave view and shoulders turn',(
  }
  assert.ok(side.width<front.width*.75)
 })
+
+import {armTargets} from '../body.js'
+test('raised hand reconnects to an occluded wrist and elbow on the correct side',()=>{
+ const p=[]
+ p[11]={x:100,y:200};p[12]={x:400,y:200}
+ const hand={x:370,y:95}
+ const arms=armTargets(p,[hand],380)
+ assert.equal(arms[1].wrist,hand)
+ assert.ok(arms[1].elbow.y>200)
+ assert.ok(!arms[0].matched)
+})
+test('wrist match preserves visible elbow and ignores unreachable hands',()=>{
+ const p=sample(1)
+ const root={x:.64,y:.43}
+ const targets=armTargets(p,[root,{x:1.8,y:1.8}],.3)
+ assert.equal(targets[1].wrist,root)
+ assert.equal(targets[1].elbow,p[14])
+ assert.equal(targets[0].wrist,p[15])
+})

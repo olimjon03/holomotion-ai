@@ -106,6 +106,37 @@ export function buildBoneMesh(a,b,r){
  return mesh;
 }
 export function renderBoneVolumes(ctx,bones,wire=true){
+ if(!wire){
+  // Paint from far to near so bent fingers occlude the palm.
+  const depthOf=b=>(b.a.z||0)+(b.b.z||0)
+  for(const {a,b,r,finger} of [...bones].sort((u,v)=>depthOf(u)-depthOf(v))){
+   const h=Math.hypot(b.x-a.x,b.y-a.y)
+   if(h<.2||r<.1)continue
+   ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2)
+   const g=ctx.createLinearGradient(-r,0,r,0)
+   for(const [t,color] of [[0,'#71563c'],[.22,'#c7a980'],[.42,'#f7e6c6'],[.66,'#ddc399'],[1,'#856844']])g.addColorStop(t,color)
+   ctx.fillStyle=g;ctx.strokeStyle='#59412e99';ctx.lineWidth=Math.min(1,r*.085)
+   ctx.beginPath()
+   if(finger===undefined){
+    ctx.ellipse(0,h*.5,r*.94,h*.47,.15,0,TAU)
+   }else{
+    ctx.moveTo(0,h*.025)
+    ctx.bezierCurveTo(-1.55*r,0,-.62*r,h*.24,-.58*r,h*.48)
+    ctx.bezierCurveTo(-.54*r,h*.78,-1.5*r,h*.98,0,h*.975)
+    ctx.bezierCurveTo(1.5*r,h*.98,.54*r,h*.78,.58*r,h*.48)
+    ctx.bezierCurveTo(.62*r,h*.24,1.55*r,0,0,h*.025)
+   }
+   ctx.closePath();ctx.fill();ctx.stroke()
+   if(finger!==undefined)for(const y of [h*.13,h*.87]){
+    const ry=Math.min(r*.74,h*.108)
+    const light=ctx.createRadialGradient(-r*.28,y-ry*.3,0,0,y,r)
+    light.addColorStop(0,'#fff0d2');light.addColorStop(.65,'#dec398');light.addColorStop(1,'#876442')
+    ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(0,y,r*.92,ry,0,0,TAU);ctx.fill()
+   }
+   ctx.restore()
+  }
+  return
+ }
  const faces=bones.flatMap(({a,b,r})=>buildBoneMesh(a,b,r).map(m=>{const q=m.p.map(p=>({x:p[0],y:p[1],z:p[2]/100}));return {q,depth:depth(q),material:'rim'}}));
  drawFaces(ctx,faces,{wire,low:true});
 }
