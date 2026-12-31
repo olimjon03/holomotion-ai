@@ -27,12 +27,14 @@ export function corticalMesh(){
 }
 const vs=`
 attribute vec4 point;
+attribute vec3 pigment;
 uniform vec2 angle;
+varying vec3 pigmentColor;
 varying vec3 p;
 varying vec3 q;
 varying float id;
 void main(){
- p=point.xyz;id=point.w;
+ pigmentColor=pigment; p=point.xyz;id=point.w;
  vec2 c=cos(angle),s=sin(angle);
  float z=p.z*c.x-p.x*s.x;
  q=vec3(p.x*c.x+p.z*s.x,p.y*c.y+z*s.y,z*c.y-p.y*s.y);
@@ -43,6 +45,7 @@ precision highp float;
 uniform sampler2D atlas;
 uniform float opacity;
 uniform vec4 bounds[4];
+varying vec3 pigmentColor;
 varying vec3 p;
 varying vec3 q;
 varying float id;
@@ -79,16 +82,7 @@ void main(){
  color*=.96+.04*sin(p.y*123.+sin(p.x*66.)*2.);
  }
  if(id>13.5){
-  float row=.214-p.y*(p.y>0.? .239:.288);
-  vec4 forehead=texture2D(atlas,vec2(.252+p.x*.235,row));
-  vec4 profile=texture2D(atlas,vec2(.766-p.z*.259,row));
-  vec4 rear=texture2D(atlas,vec2(.248-p.x*.278,.758-p.y*.284));
-  vec4 crown=texture2D(atlas,vec2(.746+p.x*.267,.743-p.z*.284));
-  float lateral=smoothstep(.28,.70,abs(p.x))*(1.-smoothstep(.28,.61,p.z));
-  float topWeight=smoothstep(.54,.86,p.y);
-  vec4 detail=mix(mix(rear,forehead,smoothstep(-.18,.12,p.z)),profile,lateral);
-  detail=mix(detail,crown,topWeight);
-  color=mix(vec3(.65,.537,.404),detail.rgb,detail.a);
+  color=pigmentColor;
   if(id>15.5)color*=.55;
   if(id>16.5){
    vec2 eye=(vec2(abs(p.x),p.y)-vec2(.309,.005))/.158;
@@ -117,6 +111,30 @@ void main(){
  }
  gl_FragColor=vec4((color*light+vec3(.095*spec))*alpha,alpha);
 }`
+function skullColors(image,verts){
+ const source=document.createElement('canvas')
+ const w=source.width=image.naturalWidth,h=source.height=image.naturalHeight
+ const c=source.getContext('2d');c.drawImage(image,0,0)
+ const pixels=c.getImageData(0,0,w,h).data
+ const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+ const out=new Float32Array(verts.length/4*3)
+ for(let i=0;i<verts.length;i+=4){
+ const [x,y,z]=verts.subarray(i,i+3)
+ const v=.214-y*(y>0?.239:.288)
+ const side=smooth(.27,.64,Math.abs(x))*(1-smooth(.25,.6,z))
+ const front=smooth(-.18,.12,z),top=smooth(.54,.86,y)
+ function sample(u,v,weight){
+ const k=4*(Math.floor(v*h)*w+Math.floor(u*w))
+ const a=pixels[k+3]/255
+ for(let j=0;j<3;j++)out[i/4*3+j]+=weight*(a*pixels[k+j]/255+(1-a)*(.74-.085*j))
+ }
+ sample(.252+x*.235,v,(1-top)*(1-side)*front)
+ sample(.248-x*.278,.758-y*.284,(1-top)*(1-side)*(1-front))
+ sample(.766-z*.259,v,(1-top)*side)
+ sample(.746+x*.267,.743-z*.284,top)
+ }
+ return out
+}
 function renderer(image,boxes,mesh){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=640
@@ -137,6 +155,12 @@ function renderer(image,boxes,mesh){
  }
  const loc=gl.getAttribLocation(program,'point')
  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,0,0)
+ if(verts[3]>=14){
+ const pigment=gl.getAttribLocation(program,'pigment')
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,skullColors(image,verts),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(pigment);gl.vertexAttribPointer(pigment,3,gl.FLOAT,false,0,0)
+ }
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  for(const t of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,t,gl.CLAMP_TO_EDGE)
