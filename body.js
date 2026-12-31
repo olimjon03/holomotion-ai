@@ -88,6 +88,8 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  const fit=torsoFit(p,pose.hipWeight)
  if(!fit)return false
  if(pose.fit){
+ fit.x=r.x+(m?r.width:0)+(m?-1:1)*pose.fit.x*r.height/1000
+ fit.y=r.y+pose.fit.y*r.height/1000
  fit.width=pose.fit.width*r.height/1000
  fit.length=pose.fit.length*r.height/1000
  fit.angle=pose.fit.angle*(m?-1:1)
@@ -99,7 +101,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.save();c.translate(a.x,a.y);c.rotate(fit.angle)
  c.scale(fit.width/220*fitScale,k*fitScale)
  const depth=((pose[12].z||0)-(pose[11].z||0))*r.width*(m?-1:1)
- const yaw=Math.round(clamp(Math.atan2(depth,fit.width),-.95,.95)*36)/36
+ const yaw=pose.fit?pose.fit.yaw*(m?-1:1):clamp(Math.atan2(depth,fit.width),-.95,.95)
  const cage=!organs&&!wire&&model('skeleton',yaw,0)
  if(cage){
   c.imageSmoothingQuality='high'

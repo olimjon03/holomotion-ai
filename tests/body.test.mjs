@@ -208,7 +208,10 @@ test('lip gap moves the lower teeth without stretching the vault',()=>{
 import {skeletonMesh} from '../skeleton.js'
 import {handBones} from '../xray.js'
 test('torso fits WebGL index and rotation bounds',()=>{
- const {verts,indices}=skeletonMesh()
+ const {verts,indices,normals}=skeletonMesh()
+ assert.equal(normals.length,verts.length*.75)
+ assert.ok(normals.every(Number.isFinite))
+ assert.ok(skeletonMesh(true).normals.every(Number.isFinite))
  assert.ok(verts.length/4<65536&&indices.every(i=>i<verts.length/4))
  for(let i=0;i<verts.length;i+=4){
   assert.ok(Math.hypot(verts[i],verts[i+1],verts[i+2])<1.098)
@@ -222,4 +225,19 @@ test('each tracked hand has eight carpals, five metacarpals and fourteen phalang
  assert.equal(bones.filter(b=>b.finger===0).length,3)
  assert.ok(bones.every(b=>b.r>0))
  }
+})
+
+test('chest stays steady through depth noise and follows a sustained turn',()=>{
+ const filter=poseFilter(),angles=[],centres=[]
+ for(let i=0;i<60;i++){
+  const p=sample(1)
+  p[12].z=i<50?(i%2?.024:-.024):.165
+  for(const j of [11,12])p[j].x+=i%2?.002:-.002
+  const fit=filter(p,i*55,1).fit
+  if(i>=15&&i<50){angles.push(fit.yaw);centres.push(fit.x)}
+  if(i===59)assert.ok(fit.yaw>.54)
+ }
+ const spread=a=>Math.max(...a)-Math.min(...a)
+ console.log('Chest jitter in degrees',spread(angles)*180/Math.PI)
+ assert.ok(spread(angles)<.025&&spread(centres)<1)
 })

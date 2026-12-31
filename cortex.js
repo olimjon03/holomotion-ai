@@ -38,6 +38,10 @@ varying float id;
 void main(){
  pigmentColor=pigment; p=point.xyz;id=point.w;
  vec2 c=cos(angle),s=sin(angle);
+ if(id>17.5){
+  float nz=pigment.z*c.x-pigment.x*s.x;
+  pigmentColor=vec3(pigment.x*c.x+pigment.z*s.x,pigment.y*c.y+nz*s.y,nz*c.y-pigment.y*s.y);
+ }
  vec3 pos=p;
  if(id>13.5 && jaw>0.){
   float t=jaw*(1.-smoothstep(-.535,-.505,p.y));
@@ -63,6 +67,7 @@ vec4 sampleView(vec4 box,vec2 uv){
 }
 void main(){
  vec3 n=normalize(cross(dFdx(q),dFdy(q)));
+ if(id>17.5 && length(pigmentColor)>.01)n=normalize(pigmentColor);
  if(n.z<0.)n=-n;
  vec3 axis=abs(normalize(cross(dFdx(p),dFdy(p))));
  vec3 w=pow(axis,vec3(3.));
@@ -111,7 +116,10 @@ void main(){
  if(id>17.5){
   vec2 uv=fract(vec2(p.x+p.z*.48,p.y+p.z*.27)*2.7);
   color=mix(vec3(.94,.88,.76),texture2D(atlas,uv).rgb,.45);
-  color*=.86+.14*smoothstep(-.31,.23,p.z);
+  color*=.79+.21*smoothstep(-.31,.23,p.z);
+  float grain=texture2D(atlas,fract(uv*3.7)).r;
+  color*=.93+.11*grain;
+  color*=1.-.16*exp(-abs(p.x)*11.)*(1.-smoothstep(-.18,.16,p.z));
  }
  if(id>.5&&id<1.5)color*=.83+.12*sin(p.y*175.);
  float light=.61+.47*max(0.,dot(n,normalize(vec3(-.47,.65,.73))));
@@ -175,10 +183,10 @@ function renderer(image,boxes,mesh){
  }
  const loc=gl.getAttribLocation(program,'point')
  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,0,0)
- if(verts[3]>=14&&verts[3]<18){
+ if(verts[3]>=14){
  const pigment=gl.getAttribLocation(program,'pigment')
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
- gl.bufferData(gl.ARRAY_BUFFER,skullColors(image,verts),gl.STATIC_DRAW)
+ gl.bufferData(gl.ARRAY_BUFFER,mesh.normals||skullColors(image,verts),gl.STATIC_DRAW)
  gl.enableVertexAttribArray(pigment);gl.vertexAttribPointer(pigment,3,gl.FLOAT,false,0,0)
  }
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())

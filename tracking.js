@@ -31,12 +31,28 @@ export function poseFilter(){
  filtered.hipWeight=hipWeight
  const measured=torsoFit(filtered.map(p=>p&&p.visibility>=.45?{x:p.x*aspect*1000,y:p.y*1000}:null),hipWeight)
  if(measured){
+ // Estimate torso rotation independently from translation. Detector depth
+ // is noisier than screen coordinates, especially on a frontal pose.
+ const depth=(filtered[12].z||0)-(filtered[11].z||0)
+ measured.yaw=Math.max(-.95,Math.min(.95,Math.atan2(depth*aspect*1000,measured.width)))
  const prev=last.fit
  if(prev&&dt<180){
  const motion=Math.hypot(measured.x-prev.x,measured.y-prev.y)/measured.width
  const ease=1-Math.exp(-dt/165-6*motion)
+ // Cancel alternating depth errors before applying the angular dead band.
+ const currentYaw=measured.yaw
+ measured.yaw=(currentYaw+(prev.rawYaw??prev.yaw))*.5
+ measured.rawYaw=currentYaw
+ const dyaw=measured.yaw-prev.yaw
+ const gain=1-Math.exp(-dt/225-2.5*Math.max(0,Math.abs(dyaw)-.14))
+ measured.yaw=prev.yaw+Math.sign(dyaw)*Math.max(0,Math.abs(dyaw)-.038)*gain
+ const follow=motion<.004?0:1-Math.exp(-dt/95-18*Math.max(0,motion-.015))
+ measured.x=mix(prev.x,measured.x,follow)
+ measured.y=mix(prev.y,measured.y,follow)
  const zoom=Math.min(1,ease+Math.abs(measured.width/prev.width-1)*2)
+ if(Math.abs(measured.width-prev.width)<prev.width*.006)measured.width=prev.width
  measured.width=mix(prev.width,measured.width,zoom)
+ if(Math.abs(measured.length-prev.length)<prev.length*.006)measured.length=prev.length
  measured.length=mix(prev.length,measured.length,zoom)
  measured.angle=prev.angle+Math.atan2(Math.sin(measured.angle-prev.angle),Math.cos(measured.angle-prev.angle))*ease
  }
