@@ -241,3 +241,23 @@ test('chest stays steady through depth noise and follows a sustained turn',()=>{
  console.log('Chest jitter in degrees',spread(angles)*180/Math.PI)
  assert.ok(spread(angles)<.025&&spread(centres)<1)
 })
+
+test('isolated shoulder glitch does not resize or move the rib cage',()=>{
+ const f=poseFilter(),p=sample(1)
+ const before=f(p,0)
+ const glitch=sample(1)
+ glitch[11].x-=.12
+ assert.equal(f(glitch,60),before)
+ assert.equal(f(p,120).fit.width,before.fit.width)
+})
+test('valid slow camera frames retain the last stable torso transform',()=>{
+ const f=poseFilter()
+ const first=f(sample(1),0).fit
+ for(let i=1;i<30;i++){
+  const p=sample(1)
+  p[11].x+=(i%2?1:-1)*.002
+  p[12].y+=(i%2?1:-1)*.002
+  const next=f(p,i*200).fit
+  for(const key of ['x','y','width','length','angle'])assert.ok(Math.abs(next[key]-first[key])<1e-8)
+ }
+})

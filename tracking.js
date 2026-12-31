@@ -2,15 +2,23 @@ const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
 const mix=(a,b,t)=>a+(b-a)*t
 // Thresholds are fractions of shoulder span, not fixed screen pixels.
 export function poseFilter(){
- let last=[],time=-Infinity,seen=-Infinity,hipWeight=0
+ let last=[],suspect=false,time=-Infinity,seen=-Infinity,hipWeight=0
  const good=[]
  return (raw,now,aspect=1)=>{
  const dt=Math.max(1,now-time)
  time=now
- if(now-seen>180){last=[];good.length=0;hipWeight=0}
- if(![11,12].every(i=>valid(raw[i])&&(raw[i].visibility??1)>.32))return last
+ const tracked=[11,12].every(i=>valid(raw[i])&&(raw[i].visibility??1)>.32)
+ // A slow but valid camera frame is different from an absent detection.
+ if(now-seen>(tracked?550:180)){last=[];good.length=0;hipWeight=0;suspect=false}
+ if(!tracked)return last
  seen=now
  const span=Math.max(.06,Math.hypot((raw[11].x-raw[12].x)*aspect,raw[11].y-raw[12].y))
+ if(last.fit){
+  const shift=i=>Math.hypot((raw[i].x-last[i].x)*aspect,raw[i].y-last[i].y)*1000/last.fit.width
+  const jump=Math.abs(shift(11)-shift(12))>.16||Math.abs(span*1000/last.fit.width-1)>.24
+  if(jump&&!suspect){suspect=true;return last}
+  suspect=false
+ }
  const filtered=raw.map((v,i)=>{
  const old=last[i],core=[11,12,23,24].includes(i)
  const confident=valid(v)&&(v.visibility??1)>=(old&&old.visibility>=.45?.34:.5)
@@ -20,8 +28,8 @@ export function poseFilter(){
  const next={...v,visibility:Math.max(.5,v.visibility??1)}
  if(!old||old.visibility<.45)return next
  const delta=Math.hypot((v.x-old.x)*aspect,v.y-old.y)/span
- const tau=core?145:72
- const alpha=delta<.005&&core?0:1-Math.exp(-dt/tau-11*Math.max(0,delta-.012))
+ const tau=core?195:105
+ const alpha=delta<(core?.012:.009)?0:1-Math.exp(-Math.min(95,dt)/tau-10*Math.max(0,delta-.025))
  next.x=mix(old.x,v.x,alpha);next.y=mix(old.y,v.y,alpha)
  return next
  })
@@ -36,9 +44,9 @@ export function poseFilter(){
  const depth=(filtered[12].z||0)-(filtered[11].z||0)
  measured.yaw=Math.max(-.95,Math.min(.95,Math.atan2(depth*aspect*1000,measured.width)))
  const prev=last.fit
- if(prev&&dt<180){
+ if(prev){
  const motion=Math.hypot(measured.x-prev.x,measured.y-prev.y)/measured.width
- const ease=1-Math.exp(-dt/165-6*motion)
+ const ease=1-Math.exp(-Math.min(dt,100)/245-6*motion)
  // Cancel alternating depth errors before applying the angular dead band.
  const currentYaw=measured.yaw
  measured.yaw=(currentYaw+(prev.rawYaw??prev.yaw))*.5
@@ -46,15 +54,16 @@ export function poseFilter(){
  const dyaw=measured.yaw-prev.yaw
  const gain=1-Math.exp(-dt/225-2.5*Math.max(0,Math.abs(dyaw)-.14))
  measured.yaw=prev.yaw+Math.sign(dyaw)*Math.max(0,Math.abs(dyaw)-.038)*gain
- const follow=motion<.004?0:1-Math.exp(-dt/95-18*Math.max(0,motion-.015))
+ const follow=motion<.009?0:1-Math.exp(-Math.min(dt,100)/140-20*Math.max(0,motion-.018))
  measured.x=mix(prev.x,measured.x,follow)
  measured.y=mix(prev.y,measured.y,follow)
  const zoom=Math.min(1,ease+Math.abs(measured.width/prev.width-1)*2)
- if(Math.abs(measured.width-prev.width)<prev.width*.006)measured.width=prev.width
+ if(Math.abs(measured.width-prev.width)<prev.width*.014)measured.width=prev.width
  measured.width=mix(prev.width,measured.width,zoom)
- if(Math.abs(measured.length-prev.length)<prev.length*.006)measured.length=prev.length
+ if(Math.abs(measured.length-prev.length)<prev.length*.014)measured.length=prev.length
  measured.length=mix(prev.length,measured.length,zoom)
- measured.angle=prev.angle+Math.atan2(Math.sin(measured.angle-prev.angle),Math.cos(measured.angle-prev.angle))*ease
+ const roll=Math.atan2(Math.sin(measured.angle-prev.angle),Math.cos(measured.angle-prev.angle))
+ measured.angle=prev.angle+(Math.abs(roll)<.018?0:roll*ease)
  }
  filtered.fit=measured
  }

@@ -2,6 +2,9 @@ import {torsoFit} from './tracking.js'
 import {model} from './cortex.js'
 import {renderBrain} from './head.js'
 import {overlayPoint,clamp} from './core.js'
+const torsoPlate=typeof Image==='undefined'?null:new Image()
+if(torsoPlate)torsoPlate.src=new URL('./torso.webp',import.meta.url).href
+
 export function spread(points,w,h,start,size){
  const [a,b]=points
  if(!a)return null
@@ -102,12 +105,24 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.scale(fit.width/220*fitScale,k*fitScale)
  const depth=((pose[12].z||0)-(pose[11].z||0))*r.width*(m?-1:1)
  const yaw=pose.fit?pose.fit.yaw*(m?-1:1):clamp(Math.atan2(depth,fit.width),-.95,.95)
- const cage=!organs&&!wire&&model('skeleton',yaw,0)
+ const plate=!organs&&!wire&&torsoPlate?.naturalWidth
+ const blend=plate?clamp((Math.abs(yaw)-.35)/.28,0,1):1
+ const sideWeight=blend*blend*(3-2*blend)
+ const cage=!organs&&!wire&&sideWeight>0&&model('skeleton',yaw,0)
+ if(plate&&(!cage||sideWeight<1)){
+  // Source shoulders (34,64) and (266,64), hips at y=398 in 300×450 units.
+  c.save()
+  c.imageSmoothingQuality='high'
+  if(cage)c.globalAlpha*=1-sideWeight
+  c.drawImage(torsoPlate,-150*220/232,-64*300/334,300*220/232,450*300/334)
+  c.restore()
+ }
  if(cage){
+  c.globalAlpha*=sideWeight
   c.imageSmoothingQuality='high'
   const width=200/(.455*Math.cos(yaw)),height=200/.455
   c.drawImage(cage,-width/2,130-height/2,width,height)
- }else thorax(c,organs,time,pose[0]&&m?-1:1,partial)
+ }else if(!plate)thorax(c,organs,time,pose[0]&&m?-1:1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
  if(!u||!v||dist(u,v)<.5)return
@@ -161,7 +176,10 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  for(let i=0;i<2;i++){
  const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
  const side=at(11)&&at(11).x<a.x?1:-1
- arm(at(11),e,false,side)
+ // Bind the humeral head to the same transform as the clavicle.
+ const radius=-side*fit.width*.49*fitScale
+ const shoulder={x:a.x+radius*Math.cos(fit.angle),y:a.y+radius*Math.sin(fit.angle)}
+ arm(organs||wire?at(11):shoulder,e,false,side)
  const wrist=w&&handRoots.find(q=>q&&dist(q,w)<L*.16)||w
  arm(e,wrist,true,side)
  bone(at(23),at(25),19);bone(at(25),ank,12,i?6:-6);bone(at(25),ank,5,i?-12:12)
