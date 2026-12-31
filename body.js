@@ -232,14 +232,3 @@ function organsLayer(c,time,side){
  vessel(c,'M22 26 Q8 5 7 -12 L15 -22 M10 4 L-4 8',1.8,true)
  c.restore()
 }
-export function anatomyInset(c,r,time,title){
- const w=Math.min(r.width*.30,r.height*.38,220),h=w*1.68
- c.save();c.translate(r.x+r.width-w-8,r.y+(r.height-h)*.5)
- c.fillStyle='#06152bef';c.fillRect(0,0,w,h)
- c.strokeStyle='#87d5ff88';c.lineWidth=1;c.strokeRect(0,0,w,h)
- c.fillStyle='#c2edff';c.textAlign='center';c.font='bold '+Math.min(12,w*.082)+'px monospace'
- c.fillText(title,w*.5,w*.14,w*.92)
- c.translate(w*.5,w*.32);c.scale(w/254,w/254)
- thorax(c,true,time,1,false)
- c.restore()
-}

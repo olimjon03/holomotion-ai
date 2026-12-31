@@ -169,26 +169,55 @@ export function facialDetails(c,f,section=false){
  }
 }
 
-// Local coordinates use the eye line as the rotation centre.
+// Continuous contours from vertex to chin. Each ring defines height,
+// half-width, anterior depth and posterior depth in eye-centred space.
+const vault=[
+ [.866,.003,.01,-.01],[.84,.205,.245,-.26],[.78,.345,.426,-.43],
+ [.68,.492,.559,-.61],[.56,.589,.657,-.73],[.4,.655,.729,-.813],
+ [.22,.681,.748,-.851],[.137,.671,.766,-.842],[.04,.633,.704,-.818],
+ [-.06,.647,.69,-.766],[-.144,.641,.708,-.682],[-.228,.585,.659,-.554],
+ [-.29,.521,.660,-.355],[-.34,.47,.683,-.122],[-.4,.456,.718,.012],
+ [-.48,.452,.729,.04],[-.58,.432,.726,.097],[-.69,.408,.67,.142],
+ [-.78,.326,.659,.262],[-.856,.219,.667,.438],[-.89,.116,.625,.52],
+ [-.90,.001,.584,.581]
+]
+function ringAt(t){
+ const u=t*(vault.length-1),k=Math.min(vault.length-2,Math.floor(u)),x=u-k
+ return vault[k].map((b,j)=>{
+ const a=vault[Math.max(0,k-1)][j],c=vault[k+1][j],d=vault[Math.min(k+2,vault.length-1)][j]
+ return b+.5*x*(c-a+x*(2*a-5*b+4*c-d+x*(3*(b-c)+d-a)))
+ })
+}
 export function skullSurface(eyes=true){
- const parts=skullMesh.slice()
- ellipsoid(parts,[0,.921,.22],[.121,.068,.075],{},10,24)
- for(const s of [-1,1]){
-  ellipsoid(parts,[s*.245,.365,.082],[.169,.128,.074],{material:'socket'},14,28)
-  if(eyes)ellipsoid(parts,[s*.245,.365,.198],[.108,.078,.105],{material:'eye'},26,40)
-  tube(parts,[[s*.045,.277,.257],[s*.18,.226,.25],[s*.33,.246,.22],[s*.435,.34,.135]],[.036,.048,.049,.044],{},16)
-  tube(parts,[[s*.395,.355,.1],[s*.43,.414,.17],[s*.34,.489,.22],[s*.18,.5,.25],[s*.105,.43,.27]],[.045,.048,.044,.035,.028],{},16)
-  ellipsoid(parts,[s*.255,.51,.172],[.145,.094,.093],{},12,24)
-  ellipsoid(parts,[s*.1,.52,.209],[.052,.13,.071],{},12,24)
- }
- ellipsoid(parts,[0,.518,.261],[.071,.085,.029],{material:'socket'},12,24)
- ellipsoid(parts,[0,.754,.132],[.226,.102,.09],{material:'socket'},10,20)
  const verts=[],indices=[]
- for(const {p,material} of parts){
-  const id=({tooth:15,socket:16,eye:17})[material]||14
-  const k=verts.length/4
-  for(const [x,y,z] of p)verts.push(x*1.44,(.38-y)*1.44,(z+.176)*1.44,id)
-  indices.push(k,k+1,k+2,k,k+2,k+3)
+ function grid(rows,cols,point){
+ const start=verts.length/4
+ for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+ verts.push(...point(i/rows,TAU*j/cols))
+ if(i&&j){const k=start+i*(cols+1)+j;indices.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)}
  }
+ }
+ grid(132,176,(t,a)=>{
+ const [y,w,front,back]=ringAt(t),x=w*Math.sin(a),c=Math.cos(a)
+ const u=Math.abs(x)
+ let z=(front+back)/2+c*(front-back)/2
+ let id=14
+ if(c>0){
+ const socket=Math.hypot((u-.309)/.214,(y-.005)/.162)
+ const nasal=Math.hypot(x/(.097-.13*(y+.24)),(y+.231)/.134)
+ const cheek=Math.exp(-(((u-.45)/.145)**2+((y+.14)/.113)**2))
+ const brow=Math.exp(-(((u-.293)/.26)**2+((y-.168)/.06)**2))
+ z+=Math.min(1,c*4)*(.139*cheek+.047*brow+.075*Math.exp(-((x/.072)**2+(y/.19)**2))
+ -.22*Math.exp(-(socket**4)*1.85)-.172*Math.exp(-(nasal**4)*1.4))
+ if(socket<.77||nasal<.79)id=16
+ if(y<-.405&&y>-.634&&u<.354){id=15;z-=.011*Math.cos(x*94)+.026*Math.exp(-(((y+.52)/.014)**2))}
+ if(y<-.32&&y>-.68&&c<.63)z+=.081*Math.sin((y+.32)*Math.PI/.36)*Math.sin(c*Math.PI/.63)
+ }
+ return [x,y,z,id]
+ })
+ if(eyes)for(const s of [-1,1])grid(30,52,(t,a)=>{
+ const y=Math.PI*(t-.5),h=Math.cos(y)
+ return [s*.309+.154*h*Math.sin(a),.005+.109*Math.sin(y),.511+.139*h*Math.cos(a),17]
+ })
  return {verts:new Float32Array(verts),indices:new Uint16Array(indices)}
 }

@@ -79,14 +79,19 @@ void main(){
  color*=.96+.04*sin(p.y*123.+sin(p.x*66.)*2.);
  }
  if(id>13.5){
-  vec3 bone=texture2D(atlas,.5+.49*p.xy).rgb;
-  vec3 lateral=texture2D(atlas,.5+.49*p.zy).rgb;
-  color=mix(vec3(.91,.853,.751),mix(bone,lateral,axis.x),.68);
-  color*=.87+.13*smoothstep(-.5,.6,p.y);
-  if(id>14.5)color=vec3(1.,.976,.898);
-  if(id>15.5)color=vec3(.105,.078,.092);
+  float row=.214-p.y*(p.y>0.? .239:.288);
+  vec4 forehead=texture2D(atlas,vec2(.252+p.x*.235,row));
+  vec4 profile=texture2D(atlas,vec2(.766-p.z*.259,row));
+  vec4 rear=texture2D(atlas,vec2(.248-p.x*.278,.758-p.y*.284));
+  vec4 crown=texture2D(atlas,vec2(.746+p.x*.267,.743-p.z*.284));
+  float lateral=smoothstep(.28,.70,abs(p.x))*(1.-smoothstep(.28,.61,p.z));
+  float topWeight=smoothstep(.54,.86,p.y);
+  vec4 detail=mix(mix(rear,forehead,smoothstep(-.18,.12,p.z)),profile,lateral);
+  detail=mix(detail,crown,topWeight);
+  color=mix(vec3(.65,.537,.404),detail.rgb,detail.a);
+  if(id>15.5)color*=.55;
   if(id>16.5){
-   vec2 eye=(vec2(abs(p.x),p.y)-vec2(.3528,.0216))/.158;
+   vec2 eye=(vec2(abs(p.x),p.y)-vec2(.309,.005))/.158;
    float r=length(eye);
    color=vec3(.91,.895,.85)*(.93-.25*abs(eye.y));
    if(p.z>.54){
@@ -102,6 +107,7 @@ void main(){
  }
  if(id>.5&&id<1.5)color*=.83+.12*sin(p.y*175.);
  float light=.61+.47*max(0.,dot(n,normalize(vec3(-.47,.65,.73))));
+ if(id>13.5&&id<16.5)light=.63+.4*light;
  float spec=pow(max(0.,dot(n,normalize(vec3(-.22,.32,.93)))),22.);
  float alpha=1.;
  if(id>13.5){
@@ -199,7 +205,7 @@ export function model(kind,yaw,pitch,opacity=1){
  if(typeof Image==='undefined')return null
  if(!views[kind]){
  const img=new Image()
- img.src=new URL(kind==='brain'?'./cortex.webp':kind==='torso'?'./anatomy.webp':'./bone.webp',import.meta.url).href
+ img.src=new URL(kind==='brain'?'./cortex.webp':kind==='torso'?'./anatomy.webp':'./skull.webp',import.meta.url).href
  views[kind]={img}
  }
  const v=views[kind]
@@ -238,7 +244,7 @@ function software({verts,indices},kind){
  const light=.55+.54*Math.max(0,(1+.35*dx+.56*dy)/Math.hypot(1,dx,dy))
  let rgb=colors[verts[j+3]]
  if(verts[j+3]===17&&verts[j+2]>.54){
- const iris=Math.hypot(Math.abs(verts[j])-.3528,verts[j+1]-.0216)
+ const iris=Math.hypot(Math.abs(verts[j])-.309,verts[j+1]-.005)
  if(iris<.098)rgb=iris<.038?0x091722:0x287d82
  }
  for(let Y=Math.ceil(y+Math.min(0,v,h));Y<=y+Math.max(0,v,h);Y++)

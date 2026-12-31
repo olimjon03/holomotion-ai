@@ -226,11 +226,11 @@ function xray(){
  const f=demoXray(undefined,1,angle).faces[0]
  data.faces=[f.map(q=>({x:.5+((q.x-.4)*.31+.023*Math.sin(angle))*H/W,y:.108+(q.y-.49)*.361,z:q.z*.31*H/W}))]
  }
- const counts=renderXray(ctx,{...data,fitScale:params.fitScale,section:params.section,headTrack:demo?null:headTrack,insetTitle:tr(['SIMULATION','모의 해부도','SIMULYATSIYA']),organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
+ const counts=renderXray(ctx,{...data,fitScale:params.fitScale,section:params.section,headTrack:demo?null:headTrack,organs:params.organs,rect:r,mirror:!demo&&mirrored(),opacity:params.xrayOpacity,showFrame:params.xrayFrame,showFace:$('face-overlay').checked,showHands:$('hand-overlay').checked,demo,selected,scan:params.xrayScan?scans():null,wire:params.xrayWire,now:performance.now()});
  if(!demo){
  const seen=i=>pose[i]&&!(pose[i].visibility<.45)
- const status=retry>performance.now()?tr(['Body tracking failed · retrying','전신 인식 오류 · 재시도 중','Tana modeli yuklanmadi · qayta urinish']):!poseModel?tr(['Loading body model…','모델 로딩 중','Tana modeli yuklanmoqda…']):!seen(11)||!seen(12)?tr(['Show both shoulders','양쪽 어깨를 보여 주세요','Ikkala yelkangizni ko‘rsating']):!seen(23)||!seen(24)?tr(['Upper body · step back for more','상체 · 뒤로 이동하세요','Yuqori tana · orqaga turing']):''
- if(status){ctx.fillStyle='#041226df';ctx.fillRect(r.x,r.y+r.height*.86,r.width,28);label(status,W*.5,r.y+r.height*.86+18,'#fff',Math.min(12,r.width/27))}
+ const status=retry>performance.now()?tr(['Body tracking failed · retrying','전신 인식 오류 · 재시도 중','Tana modeli yuklanmadi · qayta urinish']):!poseModel?tr(['Loading body model…','모델 로딩 중','Tana modeli yuklanmoqda…']):!seen(11)||!seen(12)?tr(['Show both shoulders','양쪽 어깨를 보여 주세요','Ikkala yelkangizni ko‘rsating']):''
+ if(status&&!counts.faces){ctx.fillStyle='#041226df';ctx.fillRect(r.x,r.y+r.height*.86,r.width,28);label(status,W*.5,r.y+r.height*.86+18,'#fff',Math.min(12,r.width/27))}
  }
 }
 function setFaceStatus(state){faceStatus=state;if(source!=='camera'&&state!=='idle')return;$('face-state').textContent=({idle:'—',loading:tr(['Loading','로딩','Yuklanmoqda']),ready:tr(['Ready','준비','Tayyor']),failed:tr(['Unavailable','사용 불가','Mavjud emas'])})[state]||'—'}

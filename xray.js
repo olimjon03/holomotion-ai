@@ -1,5 +1,5 @@
 import {model as anatomyModel} from './cortex.js'
-import {body,faceBrain,anatomyInset} from './body.js'
+import {body,faceBrain} from './body.js'
 import {overlayPoint,clamp,distance} from './core.js';
 import {facialDetails,renderSkullVolume,renderBoneVolumes} from './anatomy3d.js';
 
@@ -140,7 +140,7 @@ function liveSkull(c,f,face,r,mirror,organs,wire,section,demo){
  }
  c.restore()
 }
-export function renderXray(ctx,{fitScale=1,section=false,headTrack=null,organs=true,insetTitle='SIMULATION',pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
+export function renderXray(ctx,{fitScale=1,section=false,headTrack=null,organs=true,pose=[],faces=[],hands=[],rect,mirror=false,opacity=.85,showFrame=true,showFace=true,showHands=true,demo=false,scan=null,selected=0,wire=true,now=0}={}){
  if(!rect)return {faces:0,hands:0};let count={faces:0,hands:0},first=null;
  const raw=showFace&&faces[0]?skullFrame(faces[0],rect,mirror):null
  const head=(showFace&&headTrack?headTrack(raw,now):raw)||(showFace&&!demo?poseHead(pose,rect,mirror):null)
@@ -173,13 +173,9 @@ export function renderXray(ctx,{fitScale=1,section=false,headTrack=null,organs=t
  count.hands++;if(showFrame&&!b)frame(ctx,trackingBounds(h.map(p=>overlayPoint(p,rect,mirror)),10),demo?'DEMO · HAND':'HAND · 21 POINTS')}
  ctx.restore();
  if(showFrame)boxes.forEach((box,i)=>{
- if(box===b)aperture(ctx,box,'◆ '+(i+1)+(box.w>120?' · SIMULATION':''),now)
+ if(box===b)aperture(ctx,box,'◆ '+(i+1),now)
  else frame(ctx,box,String(i+1))
  })
- const visible=i=>pose[i]&&!(pose[i].visibility<.45)&&pose[i].y<1&&pose[i].y>=0
- if(!demo&&organs&&(first||(visible(11)&&visible(12)))&&(![11,12,23,24].every(visible)||first?.h>rect.height*.32)){
- anatomyInset(ctx,rect,now,insetTitle)
- }
  ctx.restore();return count;
 }
 // Explicitly synthetic, sparse landmarks for a no-camera demonstration.

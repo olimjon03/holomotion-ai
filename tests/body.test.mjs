@@ -51,7 +51,7 @@ test('live close-up renders chest with both hips out of frame and no face or han
  renderXray(c,{pose,rect:{x:12,y:0,width:320,height:560},mirror:true,demo:false})
  assert.ok(strokes>100)
 })
-test('face and hand alone show brain and a separate torso even with a scan window',()=>{
+test('face and hand alone do not draw a secondary torso panel',()=>{
  for(const organs of [true,false]){
  let panel=0, gradients=0
  const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
@@ -62,7 +62,7 @@ test('face and hand alone show brain and a separate torso even with a scan windo
  })})
  const result=renderXray(c,{...demoXray(),organs,rect:{x:0,y:0,width:640,height:480},mirror:true,scan:{x:.5,y:.5,size:.5}})
  assert.equal(result.faces,1)
- assert.equal(panel,organs?1:0)
+ assert.equal(panel,0)
  assert.equal(gradients>5,organs)
  }
 })
