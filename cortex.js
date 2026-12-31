@@ -120,16 +120,17 @@ function skullColors(image,verts){
  const out=new Float32Array(verts.length/4*3)
  for(let i=0;i<verts.length;i+=4){
  const [x,y,z]=verts.subarray(i,i+3)
- const v=.214-y*(y>0?.239:.288)
+ const v=Math.min(.459,.214-y*(y>0?.239:.288))
  const side=smooth(.27,.64,Math.abs(x))*(1-smooth(.25,.6,z))
- const front=smooth(-.18,.12,z),top=smooth(.54,.86,y)
+ const front=verts[i+3]===17?1:smooth(-.32,.32,Math.cos(2*Math.PI*((i/4)%177)/176))
+ const top=smooth(.54,.86,y)
  function sample(u,v,weight){
  const k=4*(Math.floor(v*h)*w+Math.floor(u*w))
  const a=pixels[k+3]/255
  for(let j=0;j<3;j++)out[i/4*3+j]+=weight*(a*pixels[k+j]/255+(1-a)*(.74-.085*j))
  }
  sample(.252+x*.235,v,(1-top)*(1-side)*front)
- sample(.248-x*.278,.758-y*.284,(1-top)*(1-side)*(1-front))
+ sample(.248-x*.278,Math.min(.965,.758-y*.284),(1-top)*(1-side)*(1-front))
  sample(.766-z*.259,v,(1-top)*side)
  sample(.746+x*.267,.743-z*.284,top)
  }
