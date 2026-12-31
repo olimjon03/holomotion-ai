@@ -3,7 +3,7 @@ let stablePose=poseFilter()
 import {model as anatomyModel} from './cortex.js'
 let orbitDrag=null
 function orbitView(kind){
- params.view=kind;params.orbit=0;params.elevation=0;params.spin=false;params.boneOpacity=.38;params.eyes=true
+ params.view=kind;params.orbit=0;params.elevation=0;params.spin=false;params.boneOpacity=.38;params.eyes=false
  orbitDrag=null;renderControls()
 }
 function showModel(){
@@ -178,7 +178,7 @@ function renderControls(){
  tip.textContent=tr(['Drag to rotate · Anatomical simulation','드래그하여 회전 · 모의 해부도','Aylantirish uchun suring · Anatomik simulyatsiya'])
  node.append(tip);return
  }
- btn(params.section?tr(['Normal eyes','눈 보기','Oddiy ko‘z']):tr(['Eye cross-section','안구 단면','Ko‘z kesimi']),()=>{params.organs=true;params.section=!params.section;renderControls()})
+ btn(params.section?tr(['Hide eyes','눈 숨기기','Ko‘zlarni yashirish']):tr(['Eye cross-section','안구 단면','Ko‘z kesimi']),()=>{params.organs=true;params.section=!params.section;renderControls()})
  windowControls(btn);range(tr(['Torso size','몸통 크기','Tana o‘lchami']),'fitScale',.75,1.25,.01);
  if(source==='demo')range(tr(['Head turn °','머리 회전 °','Bosh burilishi °']),'turn',-89,89,1);
  btn(params.organs?tr(['Bones only','뼈만 보기','Faqat suyaklar']):tr(['Show organs & vessels','장기와 혈관 보기','A’zolar va tomirlarni ko‘rsatish']),()=>{params.organs=!params.organs;renderControls()});range(tr(['Scan size','스캔 크기','Skaner o‘lchami']),'xraySize',.20,1,.02);range(tr(['Overlay opacity','오버레이 투명도','Effekt shaffofligi']),'xrayOpacity',.15,1,.05);btn(params.xrayScan?tr(['Full anatomy view','전체 해부학 보기','To‘liq suyak ko‘rinishi']):tr(['Use scan window','스캔 창 사용','Skaner oynasiga o‘tish']),()=>{params.xrayScan=!params.xrayScan;renderControls()});btn(params.xrayWire?tr(['Soft surface','부드러운 표면','Yumshoq tasvir']):tr(['Detailed mesh','상세 메시','Batafsil mesh']),()=>{params.xrayWire=!params.xrayWire;renderControls()});btn(params.xrayFrame?tr(['Hide tracking frames','추적 프레임 숨기기','Ramkani yashirish']):tr(['Show tracking frames','추적 프레임 표시','Ramkani ko‘rsatish']),()=>{params.xrayFrame=!params.xrayFrame;renderControls()});const p=document.createElement('p');p.textContent=tr(['Simulated anatomy · not medical imaging.','모의 해부학 · 의료 영상 아님.','Sun’iy anatomiya · tibbiy tasvir emas.']);node.append(p)}

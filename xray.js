@@ -24,7 +24,10 @@ export function skullFrame(face,rect,mirror=false){
  const weight=clamp((eyeDist/height-.07)*3,0,.75)
  const roll=verticalRoll+weight*Math.atan2(Math.sin(eyeRoll-verticalRoll),Math.cos(eyeRoll-verticalRoll))
  const u={x:Math.cos(roll),y:Math.sin(roll)},v={x:-u.y,y:u.x}
- const h=dot(vertical,v),span=Math.abs(dot(sub(r,l),u))
+ const mouthA=get(13),mouthB=get(14)
+ // Ignore sideways lip motion and subtract chin travel from the rigid head size.
+ const gap=valid(mouthA)&&valid(mouthB)?Math.max(0,dot(sub(mouthB,mouthA),v)-height*.009):0
+ const h=dot(vertical,v)-Math.min(height*.14,gap*.82),span=Math.abs(dot(sub(r,l),u))
  if(h<8)return null
  const depth=((face[454].z||0)-(face[234].z||0))*rect.width*(mirror?-1:1)
  const w=clamp(Math.hypot(span,depth),h*.63,h*1.02)
@@ -33,8 +36,7 @@ export function skullFrame(face,rect,mirror=false){
  const yaw=clamp(Math.abs(depth)>w*.025?Math.atan2(depth,span):noseShift*3.4,-1.56,1.56)
  const origin=add(add(eyeMid,v,dot(sub(top,eyeMid),v)),u,-.245*w*Math.sin(yaw))
  const eyeY=dot(sub(eyeMid,origin),v)/h;
- const mouthA=get(13),mouthB=get(14);
- const jaw=valid(mouthA)&&valid(mouthB)?clamp(distance(mouthA,mouthB)/h*4,0,.22):0;
+ const jaw=clamp(gap/h*1.92,0,.32)
  const z=i=>Number.isFinite(face?.[i]?.z)?face[i].z:null;
  const tz=z(10),bz=z(152);
  const pitch=clamp(tz!==null&&bz!==null?(tz-bz)*rect.width/h*.56:0,-.58,.58);
@@ -114,20 +116,23 @@ function liveSkull(c,f,face,r,mirror,organs,wire,section,demo){
  const eyes=demo||section?[]:eyeContours(face,r,mirror)
  c.save()
  if(eyes.length){
- c.beginPath();c.rect(r.x,r.y,r.width,r.height)
+ c.save();c.globalAlpha=1;c.fillStyle='#191318';c.beginPath()
  for(const loop of eyes){
  const center=mid(loop[0],loop[8])
  loop.forEach((p,i)=>c[i?'lineTo':'moveTo'](center.x+(p.x-center.x)*1.12,center.y+(p.y-center.y)*1.32))
  c.closePath()
  }
- c.clip('evenodd')
+ c.fill();c.restore()
  }
- const surface=!wire&&anatomyModel(eyes.length||section?'emptySkull':'skull',f.yaw,f.pitch)
+ const surface=!wire&&anatomyModel('emptySkull',f.yaw,f.pitch,1,f.jaw)
  if(surface){
  c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
  c.translate(-.176*f.w*Math.sin(f.yaw),f.eyeY*f.h+.16*f.h*Math.sin(f.pitch))
  c.globalAlpha*=organs?.72:.92
- c.drawImage(surface,-.763*f.w,-.763*f.h,1.526*f.w,1.526*f.h)
+ // Scale the vault above the eye line without lowering the bite.
+ const half=surface.height/2,w=.84*f.w
+ c.drawImage(surface,0,0,surface.width,half,-w,-.85*f.h,2*w,.85*f.h)
+ c.drawImage(surface,0,half,surface.width,half,-w,0,2*w,.763*f.h)
  c.restore()
  }else renderSkullVolume(c,f,{wire})
  if(organs){
@@ -136,7 +141,7 @@ function liveSkull(c,f,face,r,mirror,organs,wire,section,demo){
  c.beginPath();c.rect(-f.w,-f.h,2*f.w,(1+f.eyeY-.095)*f.h);c.clip()
  c.rotate(-Math.atan2(f.u.y,f.u.x));c.translate(-f.origin.x,-f.origin.y)
  faceBrain(c,f);c.restore()
- if(section||(!surface&&!eyes.length))facialDetails(c,f,section)
+ if(section)facialDetails(c,f,section)
  }
  c.restore()
 }

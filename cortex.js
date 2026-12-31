@@ -29,6 +29,7 @@ const vs=`
 attribute vec4 point;
 attribute vec3 pigment;
 uniform vec2 angle;
+uniform highp float jaw;
 varying vec3 pigmentColor;
 varying vec3 p;
 varying vec3 q;
@@ -36,8 +37,14 @@ varying float id;
 void main(){
  pigmentColor=pigment; p=point.xyz;id=point.w;
  vec2 c=cos(angle),s=sin(angle);
- float z=p.z*c.x-p.x*s.x;
- q=vec3(p.x*c.x+p.z*s.x,p.y*c.y+z*s.y,z*c.y-p.y*s.y);
+ vec3 pos=p;
+ if(id>13.5 && jaw>0.){
+  float t=jaw*(1.-smoothstep(-.535,-.505,p.y));
+  vec2 hinge=vec2(-.16,-.05);
+  pos.yz=hinge+mat2(cos(t),sin(t),-sin(t),cos(t))*(p.yz-hinge);
+ }
+ float z=pos.z*c.x-pos.x*s.x;
+ q=vec3(pos.x*c.x+pos.z*s.x,pos.y*c.y+z*s.y,z*c.y-pos.y*s.y);
  gl_Position=vec4(q.xy*.91,-q.z*.55,1.);
 }`
 const fs=`
@@ -45,6 +52,7 @@ precision highp float;
 uniform sampler2D atlas;
 uniform float opacity;
 uniform vec4 bounds[4];
+uniform highp float jaw;
 varying vec3 pigmentColor;
 varying vec3 p;
 varying vec3 q;
@@ -109,6 +117,10 @@ void main(){
  alpha=mix(opacity,1.,max(face,1.-smoothstep(-.29,-.12,p.y)));
  if(id>14.5)alpha=1.;
  }
+ if(id>13.5 && jaw>0.){
+  float gap=(1.-smoothstep(.009,.016,abs(p.y+.52)))*smoothstep(.48,.6,p.z);
+  color=mix(color,vec3(.059,.022,.026),gap*smoothstep(.0,.045,jaw));
+ }
  gl_FragColor=vec4((color*light+vec3(.095*spec))*alpha,alpha);
 }`
 function skullColors(image,verts){
@@ -167,14 +179,15 @@ function renderer(image,boxes,mesh){
  for(const t of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,t,gl.CLAMP_TO_EDGE)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
  gl.uniform4fv(gl.getUniformLocation(program,'bounds[0]'),boxes.flat())
+ const jawLoc=gl.getUniformLocation(program,'jaw')
  const angle=gl.getUniformLocation(program,'angle'),opacityLoc=gl.getUniformLocation(program,'opacity')
  gl.enable(gl.DEPTH_TEST)
  let last=''
- return (yaw,pitch,opacity=1)=>{
- const key=yaw.toFixed(3)+','+pitch.toFixed(3)+','+opacity
+ return (yaw,pitch,opacity=1,jaw=0)=>{
+ const key=yaw.toFixed(3)+','+pitch.toFixed(3)+','+opacity+','+jaw.toFixed(3)
  if(key!==last){
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
- gl.uniform2f(angle,yaw,pitch);gl.uniform1f(opacityLoc,opacity)
+ gl.uniform2f(angle,yaw,pitch);gl.uniform1f(opacityLoc,opacity);gl.uniform1f(jawLoc,jaw)
  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
  last=key
  }
@@ -226,7 +239,7 @@ export function torsoMesh(){
 }
 const boxes=[[.045,.025,.405,.43],[.49,.037,.49,.42],[.033,.52,.43,.453],[.535,.49,.426,.49]]
 const views={}
-export function model(kind,yaw,pitch,opacity=1){
+export function model(kind,yaw,pitch,opacity=1,jaw=0){
  if(typeof Image==='undefined')return null
  if(!views[kind]){
  const img=new Image()
@@ -240,7 +253,12 @@ export function model(kind,yaw,pitch,opacity=1){
  try{v.draw=renderer(v.img,boxes,mesh)}catch(e){console.warn(e)}
  if(!v.draw)v.draw=software(mesh,kind)
  }
- return v.draw(yaw,pitch,opacity)
+ return v.draw(yaw,pitch,opacity,jaw)
+}
+export function jawPosition(y,z,jaw){
+ const k=Math.max(0,Math.min(1,(-.505-y)/.03))
+ const t=jaw*k*k*(3-2*k),c=Math.cos(t),s=Math.sin(t)
+ return [-.16+c*(y+.16)-s*(z+.05),-.05+s*(y+.16)+c*(z+.05)]
 }
 // A depth buffer keeps the rear organs occluded on devices without WebGL.
 function software({verts,indices},kind){
@@ -250,14 +268,16 @@ function software({verts,indices},kind){
  const points=new Float32Array(verts.length)
  const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643,0xe9dbbf,0xfff7de,0x201923,0xeaecee]
  let last=''
- return (a,b,opacity=1)=>{
- const key=a.toFixed(2)+','+b.toFixed(2)+','+opacity
+ return (a,b,opacity=1,jaw=0)=>{
+ const key=a.toFixed(2)+','+b.toFixed(2)+','+opacity+','+jaw.toFixed(3)
  if(last===key)return canvas
  last=key
  depth.fill(-10);pic.data.fill(0)
  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b)
  for(let i=0;i<verts.length;i+=4){
- const x=verts[i],y=verts[i+1],z=verts[i+2],d=z*ca-x*sa
+ let y=verts[i+1],z=verts[i+2]
+ if(jaw&&verts[i+3]>=14&&y<-.505)[y,z]=jawPosition(y,z,jaw)
+ const x=verts[i],d=z*ca-x*sa
  points[i]=n*(.5+.455*(x*ca+z*sa));points[i+1]=n*(.5-.455*(y*cb+d*sb));points[i+2]=d*cb-y*sb
  }
  for(let i=0;i<indices.length;i+=3){
@@ -268,6 +288,7 @@ function software({verts,indices},kind){
  const dx=(dz*h-ez*v)/det*n*.455,dy=(ez*u-dz*w)/det*n*.455
  const light=.55+.54*Math.max(0,(1+.35*dx+.56*dy)/Math.hypot(1,dx,dy))
  let rgb=colors[verts[j+3]]
+ if(jaw>.02&&verts[j+2]>.54&&Math.abs(verts[j+1]+.52)<.013)rgb=0x17090a
  if(verts[j+3]===17&&verts[j+2]>.54){
  const iris=Math.hypot(Math.abs(verts[j])-.309,verts[j+1]-.005)
  if(iris<.098)rgb=iris<.038?0x091722:0x287d82

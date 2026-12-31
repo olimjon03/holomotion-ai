@@ -52,7 +52,7 @@ test('live close-up renders chest with both hips out of frame and no face or han
  assert.ok(strokes>100)
 })
 test('face and hand alone do not draw a secondary torso panel',()=>{
- for(const organs of [true,false]){
+ for(const [organs,section] of [[true,false],[true,true],[false,false]]){
  let panel=0, gradients=0
  const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{
  if(k==='fillText'&&args[0]==='SIMULATION')panel++
@@ -60,10 +60,10 @@ test('face and hand alone do not draw a secondary torso panel',()=>{
  for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))
  return {width:42,addColorStop(){}}
  })})
- const result=renderXray(c,{...demoXray(),organs,rect:{x:0,y:0,width:640,height:480},mirror:true,scan:{x:.5,y:.5,size:.5}})
+ const result=renderXray(c,{...demoXray(),organs,section,rect:{x:0,y:0,width:640,height:480},mirror:true,scan:{x:.5,y:.5,size:.5}})
  assert.equal(result.faces,1)
  assert.equal(panel,0)
- assert.equal(gradients>5,organs)
+ assert.equal(gradients>5,section)
  }
 })
 test('two overlapping scan windows share one clip and highlight the selected frame',()=>{
@@ -187,4 +187,20 @@ test('eyelid masks mirror with the camera and tolerate missing points',()=>{
  assert.equal(eyeContours(p,rect,false).length,2)
  assert.equal(eyeContours(p,rect,true)[0][0].x,640)
  assert.equal(eyeContours([],rect,false).length,0)
+})
+
+import {jawPosition} from '../cortex.js'
+test('lip gap moves the lower teeth without stretching the vault',()=>{
+ const face=demoXray(undefined,1,0).faces[0]
+ face[14]={...face[13],x:face[13].x+.01}
+ const closed=skullFrame(face,rect)
+ assert.equal(closed.jaw,0)
+ face[14].y+=.04
+ face[152].y+=.032
+ const open=skullFrame(face,rect,true)
+ assert.ok(open.jaw>.18&&open.jaw<.32)
+ assert.ok(Math.abs(open.h-closed.h)<3)
+ assert.ok(Math.abs(jawPosition(-.46,.72,open.jaw)[0]+.46)<1e-6)
+ const [y,z]=jawPosition(-.56,.72,open.jaw)
+ assert.ok(y<-.67&&z<.72)
 })
