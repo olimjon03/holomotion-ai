@@ -81,6 +81,11 @@ function drawFaces(ctx,faces,{wire=true,low=false}={}){
   const tooth=f.material==='tooth',rim=f.material==='rim';
   ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
   ctx.fillStyle=tooth?'rgba(232,226,255,0.23)':rim?'rgba(205,193,255,0.12)':`rgba(161,146,230,${(.035+.085*n).toFixed(3)})`;
+  if(rim&&!wire){
+   const value=Math.round(141+113*Math.min(1,n*1.84))
+   ctx.fillStyle=ctx.strokeStyle='rgb('+value+','+(value-14)+','+(value-36)+')'
+   ctx.lineWidth=.65;ctx.stroke()
+  }
   ctx.fill();
   if(wire||tooth){ctx.strokeStyle=`rgba(238,229,255,${(tooth?.36:rim?.20:.035+.15*(1-n)+.055*Math.max(0,front)).toFixed(3)})`;ctx.lineWidth=tooth?.62:rim?.72:low?.45:.56;ctx.stroke()}
  }

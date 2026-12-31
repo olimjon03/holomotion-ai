@@ -47,11 +47,18 @@ export function handBones(hand,rect,mirror=false){
  if(!Array.isArray(hand)||hand.length!==21)return [];
  if(hand.some(x=>!valid(x)))return [];const p=hand.map(x=>({...overlayPoint(x,rect,mirror),z:Number.isFinite(x.z)?-x.z*rect.width:0}));if(!p.every(valid))return [];
  const palm=distance(p[0],p[9]);if(palm<4)return [];
- return fingerChains.flatMap((chain,f)=>chain.slice(1).flatMap((end,i)=>{
-  const a=p[chain[i]],b=p[end],length=distance(a,b);if(length<1)return [];
+ // Two staggered carpal rows between forearm and metacarpals.
+ const wrist=(t,s)=>Object.fromEntries(['x','y','z'].map(k=>[k,p[0][k]+t*(p[9][k]-p[0][k])+s*(p[17][k]-p[5][k])]))
+ const carpals=Array.from({length:8},(_,i)=>{
+  const t=i<4?.012:.144,s=(i%4-1.5)*.145+(i<4?.03:0)
+  return {a:wrist(t,s),b:wrist(t+.134,s),r:palm*.067}
+ })
+ return carpals.concat(fingerChains.flatMap((chain,f)=>chain.slice(1).flatMap((end,i)=>{
+  if(!i&&!f)return []
+  const a=i?p[chain[i]]:wrist(.266,(f-2.5)*.15),b=p[end],length=distance(a,b);if(length<1)return [];
   const factor=f===0?.074:f===4?.055:.067;
   return [{a,b,r:Math.min(palm*factor*(1-i*.13),length*.24),finger:f,segment:i}];
- }));
+ })));
 }
 export function trackingBounds(points,pad=10){
  const p=points.filter(valid);if(!p.length)return null;
@@ -128,7 +135,7 @@ function liveSkull(c,f,face,r,mirror,organs,wire,section,demo){
  if(surface){
  c.save();c.translate(f.origin.x,f.origin.y);c.rotate(Math.atan2(f.u.y,f.u.x))
  c.translate(-.176*f.w*Math.sin(f.yaw),f.eyeY*f.h+.16*f.h*Math.sin(f.pitch))
- c.globalAlpha*=organs?.72:.92
+ c.globalAlpha*=organs?.72:1
  // Scale the vault above the eye line without lowering the bite.
  const half=surface.height/2,w=.84*f.w
  c.drawImage(surface,0,0,surface.width,half,-w,-.85*f.h,2*w,.85*f.h)

@@ -98,21 +98,39 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  c.save();c.lineJoin=c.lineCap='round'
  c.save();c.translate(a.x,a.y);c.rotate(fit.angle)
  c.scale(fit.width/220*fitScale,k*fitScale)
- thorax(c,organs,time,pose[0]&&m?-1:1,partial)
+ const depth=((pose[12].z||0)-(pose[11].z||0))*r.width*(m?-1:1)
+ const yaw=Math.round(clamp(Math.atan2(depth,fit.width),-.95,.95)*36)/36
+ const cage=!organs&&!wire&&model('skeleton',yaw,0)
+ if(cage){
+  c.imageSmoothingQuality='high'
+  const width=200/(.455*Math.cos(yaw)),height=200/.455
+  c.drawImage(cage,-width/2,130-height/2,width,height)
+ }else thorax(c,organs,time,pose[0]&&m?-1:1,partial)
  c.restore()
  function bone(u,v,w,offset=0){
  if(!u||!v||dist(u,v)<.5)return
  c.save();c.translate(u.x,u.y);c.rotate(Math.atan2(v.y-u.y,v.x-u.x)-Math.PI/2)
  c.scale(k,k);c.translate(offset,0)
  const h=dist(u,v)/k
- if(w>=7){c.strokeStyle='#5598bd33';c.lineWidth=w*3.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,h);c.stroke()}
+ if((wire||organs)&&w>=7){c.strokeStyle='#5598bd33';c.lineWidth=w*3.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,h);c.stroke()}
+ const ivory=!wire&&!organs
  const g=c.createLinearGradient(-1,0,1,0)
+ if(ivory){
+  for(const [t,col] of [[0,'#796451'],[.22,'#c9b28f'],[.38,'#fff4dc'],[.58,'#e6d6b9'],[.83,'#ac977a'],[1,'#645644']])g.addColorStop(t,col)
+ }else
  for(const [t,col] of [[0,'#87caff66'],[.24,'#e3ffffcc'],[.38,'#8cceee88'],[.5,'#5685a688'],[.76,'#caf6ffcc'],[1,'#91ccff63']])g.addColorStop(t,col)
  c.scale(w,h)
  const d='M0 .018 C-1.9 .003 -.45 .13 -.5 .45 S-1.9 .99 0 .982 C1.9 .99 .55 .76 .48 .45 S1.9 .003 0 .018Z'
  ink(c,d,0,g)
  c.scale(1/w,1/h)
- for(const y of [.073*h,.927*h])ring(c,0,y,w*.83,Math.min(w,h*.055),'#ccedff55')
+ if(ivory){
+ for(const y of [.066*h,.934*h]){
+ const radius=Math.min(w,h*.067)
+ const shade=c.createRadialGradient(-radius*.32,y-radius*.35,0,0,y,w)
+ shade.addColorStop(0,'#fff5db');shade.addColorStop(.64,'#dac9ab');shade.addColorStop(1,'#907958')
+ ring(c,0,y,w*.96,radius,shade,'#66544388')
+ }
+ }else for(const y of [.073*h,.927*h])ring(c,0,y,w*.83,Math.min(w,h*.055),'#ccedff55')
  if(organs&&w>=6){
 
  for(const s of [-1,1])vessel(c,`M${s*w*.37} 0 Q${s*w*.55} ${h*.55} ${s*w*.3} ${h}`,Math.max(1,w*.15),s<0)
@@ -120,11 +138,30 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  if(wire)for(let j=2;j<9;j++)ring(c,0,h*j/10,w*.6,1,'transparent','#c5f3ff55')
  c.restore()
  }
+ const arms=!wire&&!organs&&model('arms',0,0)
+ function arm(start,end,lower,side){
+  if(!start||!end)return
+  if(!arms){
+   if(lower){bone(start,end,7,-7);bone(start,end,6,7)}
+   else bone(start,end,14)
+   return
+  }
+  const size=arms.width,length=dist(start,end),width=k*(lower?67:73)
+  c.save()
+  c.translate(start.x,start.y)
+  c.rotate(Math.atan2(end.y-start.y,end.x-start.x)-Math.PI/2)
+  c.scale(side,1)
+  c.drawImage(arms,size*(lower?.50:.045),0,size*.455,size,-width/2,-length*.1178,width,length/.7644)
+  c.restore()
+ }
  const hasHead=head&&p[7]&&p[8]
  if(hasHead)bone(mid(p[7],p[8]),a,10);if(hasHead){skull(c,p[7],p[8],L,organs)}
  for(let i=0;i<2;i++){
  const at=n=>p[n+i],w=at(15),e=at(13),ank=at(27),toe=at(31)
- bone(at(11),e,14);bone(e,w,7,-7);bone(e,w,6,7)
+ const side=at(11)&&at(11).x<a.x?1:-1
+ arm(at(11),e,false,side)
+ const wrist=w&&handRoots.find(q=>q&&dist(q,w)<L*.16)||w
+ arm(e,wrist,true,side)
  bone(at(23),at(25),19);bone(at(25),ank,12,i?6:-6);bone(at(25),ank,5,i?-12:12)
  if(at(25))ring(c,at(25).x,at(25).y,12*k,14*k)
  bone(ank,at(29),10)

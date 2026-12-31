@@ -204,3 +204,22 @@ test('lip gap moves the lower teeth without stretching the vault',()=>{
  const [y,z]=jawPosition(-.56,.72,open.jaw)
  assert.ok(y<-.67&&z<.72)
 })
+
+import {skeletonMesh} from '../skeleton.js'
+import {handBones} from '../xray.js'
+test('torso fits WebGL index and rotation bounds',()=>{
+ const {verts,indices}=skeletonMesh()
+ assert.ok(verts.length/4<65536&&indices.every(i=>i<verts.length/4))
+ for(let i=0;i<verts.length;i+=4){
+  assert.ok(Math.hypot(verts[i],verts[i+1],verts[i+2])<1.098)
+  assert.equal(verts[i+3],18)
+ }
+})
+test('each tracked hand has eight carpals, five metacarpals and fourteen phalanges',()=>{
+ for(const mirror of [true,false]){
+ const bones=handBones(demoXray().hands[0],rect,mirror)
+ assert.equal(bones.length,27)
+ assert.equal(bones.filter(b=>b.finger===0).length,3)
+ assert.ok(bones.every(b=>b.r>0))
+ }
+})

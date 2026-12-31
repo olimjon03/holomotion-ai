@@ -1,3 +1,4 @@
+import {skeletonMesh} from './skeleton.js'
 import {skullSurface} from './anatomy3d.js'
 // Indexed surface of the hemispheres, cerebellum and brainstem in model space.
 export function corticalMesh(){
@@ -107,9 +108,15 @@ void main(){
    }
   }
  }
+ if(id>17.5){
+  vec2 uv=fract(vec2(p.x+p.z*.48,p.y+p.z*.27)*2.7);
+  color=mix(vec3(.94,.88,.76),texture2D(atlas,uv).rgb,.45);
+  color*=.86+.14*smoothstep(-.31,.23,p.z);
+ }
  if(id>.5&&id<1.5)color*=.83+.12*sin(p.y*175.);
  float light=.61+.47*max(0.,dot(n,normalize(vec3(-.47,.65,.73))));
  if(id>13.5&&id<16.5)light=.63+.4*light;
+ if(id>17.5)light=.43+.57*max(0.,dot(n,normalize(vec3(-.52,.61,.75))))+.16*n.z;
  float spec=pow(max(0.,dot(n,normalize(vec3(-.22,.32,.93)))),22.);
  float alpha=1.;
  if(id>13.5){
@@ -150,7 +157,7 @@ function skullColors(image,verts){
 }
 function renderer(image,boxes,mesh){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=640
+ canvas.width=canvas.height=1024
  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true})
  if(!gl||!gl.getExtension('OES_standard_derivatives'))return null
  const program=gl.createProgram()
@@ -168,7 +175,7 @@ function renderer(image,boxes,mesh){
  }
  const loc=gl.getAttribLocation(program,'point')
  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,0,0)
- if(verts[3]>=14){
+ if(verts[3]>=14&&verts[3]<18){
  const pigment=gl.getAttribLocation(program,'pigment')
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
  gl.bufferData(gl.ARRAY_BUFFER,skullColors(image,verts),gl.STATIC_DRAW)
@@ -243,13 +250,13 @@ export function model(kind,yaw,pitch,opacity=1,jaw=0){
  if(typeof Image==='undefined')return null
  if(!views[kind]){
  const img=new Image()
- img.src=new URL(kind==='brain'?'./cortex.webp':kind==='torso'?'./anatomy.webp':'./skull.webp',import.meta.url).href
+ img.src=new URL((kind==='skeleton'||kind==='arms')?'./bone.webp':kind==='brain'?'./cortex.webp':kind==='torso'?'./anatomy.webp':'./skull.webp',import.meta.url).href
  views[kind]={img}
  }
  const v=views[kind]
  if(!v.img.naturalWidth)return null
  if(!v.draw){
- const mesh=kind==='brain'?corticalMesh():kind==='torso'?torsoMesh():skullSurface(kind.startsWith('skull'))
+ const mesh=(kind==='skeleton'||kind==='arms')?skeletonMesh(kind==='arms'):kind==='brain'?corticalMesh():kind==='torso'?torsoMesh():skullSurface(kind.startsWith('skull'))
  try{v.draw=renderer(v.img,boxes,mesh)}catch(e){console.warn(e)}
  if(!v.draw)v.draw=software(mesh,kind)
  }
@@ -263,10 +270,10 @@ export function jawPosition(y,z,jaw){
 // A depth buffer keeps the rear organs occluded on devices without WebGL.
 function software({verts,indices},kind){
  const canvas=document.createElement('canvas')
- const n=384;canvas.width=canvas.height=n
+ const n=512;canvas.width=canvas.height=n
  const ctx=canvas.getContext('2d'),pic=ctx.createImageData(n,n),depth=new Float32Array(n*n)
  const points=new Float32Array(verts.length)
- const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643,0xe9dbbf,0xfff7de,0x201923,0xeaecee]
+ const colors=[0xd29582,0xb97766,0xe4ba9b,0xe38384,0x97372a,0xc52a33,0x87352a,0xf3aa83,0xe99879,0xc37061,0xe3b99c,0xde2937,0x306fa3,0x762643,0xe9dbbf,0xfff7de,0x201923,0xeaecee,0xe5d7bc]
  let last=''
  return (a,b,opacity=1,jaw=0)=>{
  const key=a.toFixed(2)+','+b.toFixed(2)+','+opacity+','+jaw.toFixed(3)
