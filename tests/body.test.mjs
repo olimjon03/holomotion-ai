@@ -269,7 +269,7 @@ test('camera torso keeps the same image through turns without flashing a mesh du
   globalThis.Image=class {set src(url){if(url.endsWith('/torso.webp'))plate=this}}
   const {body}=await import('../body.js?plate-test')
   const drawn=[]
-  const ctx=new Proxy({drawImage:img=>drawn.push(img)}, {get:(o,k)=>o[k]??(()=>{})})
+  const ctx=new Proxy({drawImage:img=>drawn.push(img),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})}, {get:(o,k)=>o[k]??(()=>{})})
   const p=sample(1)
   for(const i of Object.keys(p))if(!['11','12'].includes(i))delete p[i]
   const draw=()=>body(ctx,p,rect,false,false,[],false,0,false,false)
@@ -329,4 +329,28 @@ test('wrist match preserves visible elbow and ignores unreachable hands',()=>{
  assert.equal(targets[1].wrist,root)
  assert.equal(targets[1].elbow,p[14])
  assert.equal(targets[0].wrist,p[15])
+})
+
+test('cropped elbows keep both upper arms connected in either camera orientation',()=>{
+ for(const sign of [-1,1]){
+  const p=[]
+  p[11]={x:500+sign*240,y:520}
+  p[12]={x:500-sign*240,y:520}
+  const targets=armTargets(p,[],600)
+  for(const [i,t] of targets.entries()){
+   assert.ok(t.elbow.y>720)
+   assert.ok((t.elbow.x-p[11+i].x)*(p[11+i].x-500)>0)
+  }
+ }
+})
+test('a briefly hidden shoulder follows its partner then expires',()=>{
+ const filter=poseFilter(),p=sample(1)
+ const start=filter(p,0)
+ const q=sample(1)
+ q[12].visibility=.1
+ q[11].x+=.02
+ const held=filter(q,240)
+ assert.ok(Math.abs(held.fit.x-start.fit.x-20)<.01)
+ assert.equal(held.fit.width,start.fit.width)
+ assert.equal(filter(q,400).length,0)
 })

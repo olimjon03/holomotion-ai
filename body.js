@@ -110,9 +110,19 @@ export function armTargets(points,roots,length){
   arm.wrist=root
  }
  for(const [i,arm] of result.entries()){
-  if(!arm.matched||arm.elbow)continue
+  if(arm.elbow)continue
   const shoulder=points[11+i],w=arm.wrist
   const side=shoulder.x<points[12-i].x?-1:1
+  if(!w){
+   // Continue the upper arm beyond the crop instead of dropping it at the socket.
+   arm.elbow={x:shoulder.x+side*.125*length,y:shoulder.y+.56*length}
+   arm.estimated=true
+   continue
+  }
+  if(w.y>shoulder.y+.45*length){
+   arm.elbow={x:(shoulder.x+w.x)*.5+side*.055*length,y:(shoulder.y+w.y)*.5}
+   continue
+  }
   // For a raised hand, keep the inferred elbow below and outside the shoulder.
   const drop=Math.min(.56*length,Math.max(.14*length,w.y-shoulder.y+.56*length))
   arm.elbow={x:shoulder.x*.65+w.x*.35+side*.13*length,y:shoulder.y+drop}
@@ -130,6 +140,10 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  fit.width=pose.fit.width*r.height/1000
  fit.length=pose.fit.length*r.height/1000
  fit.angle=pose.fit.angle*(m?-1:1)
+ }
+ // An offscreen pelvis is not a reliable height reference in close-ups.
+ if(!organs&&!wire&&(fit.partial||fit.y+fit.length>r.y+r.height)){
+  fit.length=Math.max(fit.length,fit.width*1.23)
  }
  const {partial,length:L}=fit,a={x:fit.x,y:fit.y}
  if(partial)for(const i of [23,24,25,26,27,28,29,30,31,32])p[i]=null
@@ -199,7 +213,7 @@ export function body(c,pose,r,m,wire,handRoots,organs=true,time=0,head=true,hand
  const at=n=>p[n+i],{wrist:w,elbow:e,matched}=targets[i],ank=at(27),toe=at(31)
  const side=at(11)&&at(11).x<a.x?1:-1
  // Bind the humeral head to the same transform as the clavicle.
- const radius=-side*fit.width*.49*fitScale
+ const radius=-side*fit.width*.475*fitScale
  const shoulder={x:a.x+radius*Math.cos(fit.angle),y:a.y+radius*Math.sin(fit.angle)}
  arm(organs||wire?at(11):shoulder,e,false,side)
  arm(e,w,true,side)

@@ -7,7 +7,19 @@ export function poseFilter(){
  return (raw,now,aspect=1)=>{
  const dt=Math.max(1,now-time)
  time=now
- const tracked=[11,12].every(i=>valid(raw[i])&&(raw[i].visibility??1)>.32)
+ const shoulders=[11,12].filter(i=>valid(raw[i])&&(raw[i].visibility??1)>.32)
+ // Keep the chest attached to the visible shoulder during short occlusions.
+ if(shoulders.length===1&&last.fit&&now-seen<350){
+  const i=shoulders[0]
+  const dx=raw[i].x-last[i].x,dy=raw[i].y-last[i].y
+  if(Math.hypot(dx*aspect,dy)<last.fit.width*.00035){
+   const held=last.map(p=>valid(p)?{...p,x:p.x+dx,y:p.y+dy}:p)
+   held.fit={...last.fit,x:last.fit.x+dx*aspect*1000,y:last.fit.y+dy*1000}
+   held.hipWeight=last.hipWeight
+   return held
+  }
+ }
+ const tracked=shoulders.length===2
  // A slow but valid camera frame is different from an absent detection.
  if(now-seen>(tracked?550:180)){last=[];good.length=0;hipWeight=0;suspect=false}
  if(!tracked)return last
@@ -23,6 +35,7 @@ export function poseFilter(){
  const old=last[i],core=[11,12,23,24].includes(i)
  const confident=valid(v)&&(v.visibility??1)>=(old&&old.visibility>=.45?.34:.5)
  if(!confident&&core&&old&&now-good[i]<145)return old
+ if(!confident&&i>=13&&i<=16&&old?.visibility>=.45&&now-good[i]<220)return old
  if(!confident)return v&&{...v,visibility:0}
  good[i]=now
  const next={...v,visibility:Math.max(.5,v.visibility??1)}
